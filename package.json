@@ -12,6 +12,7 @@
     "typescript": "^7"
   },
   "dependencies": {
-    "openai": "^7.65.0"
+    "openai": "^7.65.0",
+    "unpdf": "^2.2.3"
   }
 }
