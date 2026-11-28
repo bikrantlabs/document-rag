@@ -143,4 +143,4 @@ The Git sentence comes out on top, even though the question never uses the exact
 
 After one commit the retrieval loop exists: embedding, similarity, threshold, ranking. Each piece sits in its own file, so I can replace the corpus or the scoring without rewriting everything else. It's not a RAG system yet — the sentences are typed by hand, everything is recomputed on every run, and nothing is sent to a chat model. That's fine for day one.
 
-Next I'll stop typing sentences and start reading my actual course PDFs. That's where the boring, awkward problems usually show up: extracting usable text from PDFs and deciding where one chunk ends and the next begins.
+Next I'll stop typing sentences and start reading my actual course PDFs. That's where the boring, awkward problems usually show up: extracting usable text from PDFs and deciding where one chunk ends and the next begins. Continued in [Episode 2](./episode-2.md).
