@@ -3,16 +3,30 @@
   "module": "index.ts",
   "type": "module",
   "scripts": {
-    "typecheck": "bun check"
+    "typecheck": "bun check",
+    "db:create-migration": "tsx node_modules/knex/bin/cli.js migrate:make",
+    "db:push": "dotenv run -f .env.local -- tsx node_modules/knex/bin/cli.js migrate:latest",
+    "db:rollback": "dotenv run -f .env.local -- tsx node_modules/knex/bin/cli.js migrate:rollback",
+    "db:redo": "dotenv run -f .env.local -- tsx node_modules/knex/bin/cli.js migrate:rollback && dotenv run -f .env.local -- tsx node_modules/knex/bin/cli.js migrate:latest",
+    "db:status": "dotenv run -f .env.local -- tsx node_modules/knex/bin/cli.js migrate:list"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "@types/pg": "^8.23.1",
+    "pino-pretty": "^13.2.0",
+    "tsx": "^4.23.15"
   },
   "peerDependencies": {
     "typescript": "^7"
   },
   "dependencies": {
+    "dotenv": "^18.0.10",
+    "dotenv-cli": "^11.1.0",
+    "knex": "^3.3.0",
+    "node-pg-migrate": "^9.0.0",
     "openai": "^7.65.0",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
     "unpdf": "^2.2.3"
   }
 }

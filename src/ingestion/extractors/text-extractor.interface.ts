@@ -11,5 +11,5 @@ export type ParsedDocument = {
   pageSpan?: PageSpan[]; // Only available for multi-pages documents like pdfs, docx, etc.
 };
 export interface TextExtractor {
-  extract(document: Document): Promise<ParsedDocument>;
+  extract(document: Document): Promise<ParsedDocument | null>;
 }

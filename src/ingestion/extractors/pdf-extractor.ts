@@ -1,3 +1,4 @@
+import { logger } from "../../lib/logger";
 import { normalizeText } from "../../utils/normalize-text";
 import type { Document } from "../types";
 import type {
@@ -9,12 +10,16 @@ import { readFile } from "node:fs/promises";
 import { extractText, getDocumentProxy } from "unpdf";
 
 export class PdfExtractor implements TextExtractor {
-  async extract(document: Document): Promise<ParsedDocument> {
+  async extract(document: Document): Promise<ParsedDocument | null> {
     const buffer = await readFile(document.destinationPath);
 
     const pdf = await getDocumentProxy(new Uint8Array(buffer));
 
     const { text, totalPages } = await extractText(pdf);
+    const result = text.every((value) => value.trim() === "") ? null : text;
+    if (!result) {
+      return null;
+    }
     const parsed = this.parseText(text);
     return parsed;
   }

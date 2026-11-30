@@ -1,15 +1,15 @@
-# Episode 3: Fixed-size chunking
+# Episode 3 — Cutting text into chunks
 
-*Commit `d23c498` · 28 Nov 2026* · [Previous: Episode 2](./episode-2.md)
+*Commit `d23c498` · 28 Nov 2026 · [Episode 2](./episode-2.md)*
 
-Episode 2 ended with one long string: about 16,000 characters from Unit 1. That's fine for reading, but it's a poor unit of retrieval. One vector for the whole document can't tell me *which part* answered my question, and a future prompt would have to swallow the entire course just to answer one thing. So this commit cuts the text into chunks.
+Unit 1 came out of the extractor as about 16,000 characters. One vector for all of that won't tell me which part of the document matched a question. This commit cuts it into 1,500-character pieces.
 
-## Step 1: Define what a chunk is
+## The chunk type
 
 ```ts
 // src/chunking/chunkers/chunking.interface.ts
 export type Chunk = {
-  index: number; // 0, 1, 2... in document order
+  index: number;
   text: string;
   charStart: number;
   charEnd: number;
@@ -21,9 +21,9 @@ export interface Chunking {
 }
 ```
 
-The offsets point into `ParsedDocument.text` — the cleaned string from the last episode, not the original PDF. Keeping them means a chunk can always be traced back to a location. `metadata` is deliberately open-ended; later chunking strategies may want to store a heading, a page number, or a section name there.
+The offsets point into the cleaned text from the last commit, not into the PDF. `metadata` is left open for whatever a future chunking strategy needs to store.
 
-## Step 2: The simplest possible chunker
+## Fixed-size chunking
 
 ```ts
 // src/chunking/chunkers/fixed-size-chunker.ts
@@ -50,11 +50,11 @@ chunk(doc: ParsedDocument): Chunk[] {
 }
 ```
 
-Each chunk is a 1,500-character window. The next one starts 1,300 characters later (`size - overlap`), so consecutive chunks share 200 characters. That overlap is cheap insurance: if a useful sentence gets cut in half by a boundary, the neighbouring chunk still contains it.
+A chunk is 1,500 characters. The next one starts 1,300 characters later, so neighbours share 200 characters. That way a sentence landing on a boundary still shows up whole in one of them.
 
-`Math.min` handles the last window, which is usually shorter than 1,500 characters. The `break` matters too — without it the loop would run one extra time and produce an empty chunk starting exactly at the end of the text.
+`Math.min` handles the short last chunk. The `break` stops the loop from adding an empty chunk once `start` reaches the end of the text.
 
-## Step 3: Map a chunk back to pages
+## Finding the page again
 
 ```ts
 // src/chunking/find-page-for-chunk.ts
@@ -70,47 +70,47 @@ return {
 };
 ```
 
-This uses the `pageSpan` array from Episode 2. Any page whose character range overlaps the chunk counts, and the result is a page range rather than a single number. For `.txt` files there are no pages, so it returns `null`.
+This uses the page spans from Episode 2. Any page whose range overlaps the chunk counts, so the result is a range. For a `.txt` file there are no pages, and it returns `null`.
 
-## Step 4: Wire it into the entry point
+## Running it
 
-`index.ts` now runs the real path: upload the PDF, extract the text, chunk it, then embed every chunk. The old twenty-sentence demo is commented out. Embedding each chunk reuses the same `generateEmbedding()` from Episode 1, so the retrieval machinery from that episode can eventually be pointed at these vectors instead of the toy corpus.
-
-## What it actually prints
-
-Running `bun index.ts` (paths, text and vectors trimmed to keep this readable):
+`index.ts` now uploads the PDF, extracts the text, chunks it, and embeds each chunk. It prints the full chunk array and the full embedding array. Below I've pulled out the first two chunks and the length and first five numbers of the first embedding.
 
 ```text
 chunks.length: 13
 
-chunk[0]: {
+chunks[0]: {
   index: 0, charStart: 0, charEnd: 1500,
   text: "Unit 1 – Introduction to Software Engineering\n\n\n\nWhat is Software? Software is: (1) instructions (computer programs) that when executed provide desired features…"
 }
 
-chunk[1]: {
+chunks[1]: {
   index: 1, charStart: 1300, charEnd: 2800,
   text: "engineering is concerned with costeffective software development.\n\nSoftware products Category by Packaging  Generic products  Stand-alone systems that are mar…"
 }
 
-page for chunk[0]: { pageStart: 1, pageEnd: 7 }
-page for chunk[1]: { pageStart: 6, pageEnd: 8 }
-
-embedded chunks: 13
-first embedding: {
-  dimensions: 1024,
-  firstFive: [-0.03523711, -0.08176377, -0.01214483, -0.02976338, -0.0037418],
-}
+chunkWithEmbeddings[0].embedding.length: 1024
+chunkWithEmbeddings[0].embedding.slice(0, 5):
+  [-0.03523711, -0.08176377, -0.01214483, -0.02976338, -0.0037418]
 ```
 
-You can see the overlap directly: chunk 0 ends at 1,500 and chunk 1 starts at 1,300. Sixteen thousand characters became 13 chunks, and each one came back as a 1,024-dimensional vector.
+The `chunkWithEmbeddings` values above are from slicing the real array, not from a separate log line. The page lookups below are from calling `findPageForChunk()` on my own; `index.ts` doesn't print them yet:
 
-The page ranges are wider than I expected — a 1,500-character chunk covers seven pages of slide notes. That's a hint that fixed character counts and slide boundaries don't line up particularly well, which is something I'll want to measure when retrieval results come back.
+```text
+findPageForChunk(chunks[0], res.pageSpan): { pageStart: 1, pageEnd: 7 }
+findPageForChunk(chunks[1], res.pageSpan): { pageStart: 6, pageEnd: 8 }
+```
 
-## Where this leaves us
+Sixteen thousand characters became 13 chunks, each with a 1,024-number vector.
 
-The pipeline now produces embed-ready passages with stable offsets and page provenance. That's the main achievement of this commit: the document can finally flow all the way from a PDF on disk to a list of vectors.
+## What I noticed
 
-It's still rough. Fixed windows cut sentences and headings in half. The overlap means we store repeated text — 13 vectors instead of 11. `findPageForChunk()` exists but isn't attached to the chunks or the search results yet, so the page numbers above come from calling it separately. Nothing is persisted, so every run re-uploads, re-extracts and re-embeds. There's also a stray call in `index.ts` that creates an extractor and throws it away; harmless, but it should go. Most importantly, there's still no search over these chunk vectors and no answer generation.
+Chunk 0 ends at 1,500 and chunk 1 starts at 1,300, so 200 characters appear twice. That's the overlap doing its job.
 
-Next: put these embeddings somewhere queryable and actually ask a question of my course notes.
+A 1,500-character chunk covers seven pages of these slides. Character windows and slide boundaries clearly don't line up well, which is worth remembering once I start looking at retrieval results.
+
+## What's still open
+
+The windows cut through sentences and headings. The overlap means 13 vectors instead of 11. `findPageForChunk()` isn't attached to the chunks yet, nothing is saved between runs, and `index.ts` still has a stray factory call that creates an extractor and throws it away.
+
+There's also no search over these vectors and no answer generation. That's the next part.

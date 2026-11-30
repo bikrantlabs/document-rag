@@ -1,4 +1,5 @@
 import type { ParsedDocument } from "../../ingestion/extractors/text-extractor.interface";
+import { findPageForChunk } from "../find-page-for-chunk";
 import type { Chunk, Chunking } from "./chunking.interface";
 
 export class FixedSizeChunker implements Chunking {
@@ -15,12 +16,13 @@ export class FixedSizeChunker implements Chunking {
 
     for (let start = 0; start < doc.text.length; start += step) {
       const end = Math.min(start + this.size, doc.text.length);
-      chunks.push({
+      const chunk: Chunk = {
         index: chunks.length,
         text: doc.text.slice(start, end),
         charStart: start,
         charEnd: end,
-      });
+      };
+      chunks.push({ ...chunk, ...(findPageForChunk(chunk, doc.pageSpan) ?? {}) });
       if (end === doc.text.length) break;
     }
     return chunks;

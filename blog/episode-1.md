@@ -1,24 +1,20 @@
-# Episode 1: Embeddings and cosine similarity
+# Episode 1 — Embeddings and cosine similarity
 
-_Commit `63300bd` · 28 Nov 2026_
+*Commit `63300bd` · 28 Nov 2026 · [Next: Episode 2](./episode-2.md)*
 
-I'm building a RAG pipeline one commit at a time, and writing a short note after each part so I don't forget why I made the choices I made. This first commit is about the smallest thing that still deserves to be called "search by meaning": take a few sentences, turn them into vectors, and work out which one is closest to a question.
+I'm building a RAG pipeline one commit at a time. This first commit is small: a question, twenty sentences, and a way to find the closest one.
 
-## What we're actually trying to do
+No PDFs. No database. No chatbot.
 
-If two sentences are about the same thing, a keyword search can still miss them. "Resolve a conflict after merging" and "Understanding Git branches, commits, and merge conflicts" share almost no words, but a human sees the connection immediately. An embedding model turns each sentence into a list of numbers so that sentences with similar meaning land near each other. Once that's done, finding the relevant sentence is just a matter of comparing lists of numbers.
-
-That's the whole loop for now:
+## The shape of it
 
 ```
-sentences → embeddings ─┐
-                        ├─→ cosine similarity → sort → top N
-question  → embedding  ─┘
+sentences → vectors ─┐
+                     ├─→ cosine similarity → threshold → top 5
+question  → vector  ─┘
 ```
 
-## Step 1: Get embeddings from a local server
-
-I use the OpenAI SDK, but I point it at my own machine:
+## Getting vectors
 
 ```ts
 // src/generate-embedding.ts
@@ -41,22 +37,21 @@ export async function generateEmbedding(text: string): Promise<number[]> {
 }
 ```
 
-I could have used the real API, but I'm going to be embedding a lot of text once the real documents arrive, and I didn't want every experiment to cost money or wait on the network. A small quantized model served locally is plenty for development, and since the endpoint speaks the same format, pointing this at a hosted model later is a one-line change.
+That's the OpenAI SDK, but pointed at my own machine. I'll be embedding the same text over and over while I experiment, so I don't want a network call or a bill for it. The endpoint speaks the OpenAI format, so I can switch to a hosted model later with a one-line change.
 
-## Step 2: A corpus I can check by eye
-
-There's no document loading yet, so `src/sentences.ts` is just twenty sentences I typed myself. Most are ordinary software topics — Docker, PostgreSQL, JWT, Kubernetes, React — and one of them is about Git merge conflicts, because that's what I plan to ask.
+## Twenty sentences I can check
 
 ```ts
+// src/sentences.ts
 export type Sentence = { id: number; text: string };
 export type SentenceWithEmbeddings = Sentence & { embeddings: number[] };
 
 { id: 20, text: "Understanding Git branches, commits, and merge conflicts" }
 ```
 
-Keeping the set small and known matters more than it sounds: when the ranking comes back, I can see immediately whether it's right.
+The twenty sentences cover Docker, Postgres, JWT, Kubernetes, React, and so on. Sentence 20 is about Git merge conflicts because that's what I ask. When the result comes back, I know what the right answer looks like.
 
-## Step 3: Cosine similarity
+## The similarity math
 
 ```ts
 // src/cosine-similarity.ts
@@ -65,9 +60,7 @@ export function cosineSimilarity(a: number[], b: number[]): number {
     throw new Error("Vectors must have equal, non-zero dimensions");
   }
 
-  let dotProduct = 0,
-    magnitudeA = 0,
-    magnitudeB = 0;
+  let dotProduct = 0, magnitudeA = 0, magnitudeB = 0;
   for (let i = 0; i < a.length; i++) {
     dotProduct += a[i]! * b[i]!;
     magnitudeA += a[i]! ** 2;
@@ -82,65 +75,57 @@ export function cosineSimilarity(a: number[], b: number[]): number {
 }
 ```
 
-The dot product measures how much two vectors point the same way. Dividing by their lengths cancels out size, so only direction counts. Without that division, a model that tends to output larger numbers would win every comparison even when the meaning is unrelated.
+The dot product gets bigger when two vectors point the same way. Dividing by both lengths removes the effect of size, so only direction counts. Without that, a model that outputs larger numbers would always look more similar.
 
-The two checks at the top are there because a mismatched pair of vectors is a bug, and a zero vector has no direction at all. Better to get an error than a quiet `NaN` somewhere in the results.
+The two checks catch mismatched vectors and zero vectors. Both are bugs, and both would quietly give me `NaN` otherwise.
 
-## Step 4: Keep the good matches
+## Keep the good ones
 
 ```ts
+// src/constants.ts
+export const MINIMUM_SIMILARITY_VALUE = 0.6;
+export const TOP_N = 5;
+
 // src/calculate-similarities.ts
 if (similarity > MINIMUM_SIMILARITY_VALUE) {
-  similarities.push({
-    id: sentence.id,
-    text: sentence.text,
-    value: similarity,
-  });
+  similarities.push({ id: sentence.id, text: sentence.text, value: similarity });
 }
 return similarities.sort((a, b) => b.value - a.value).splice(0, TOP_N);
 ```
 
-with `MINIMUM_SIMILARITY_VALUE = 0.6` and `TOP_N = 5` in `src/constants.ts`.
+Below 0.6 I don't call it a match. Being first isn't enough if the score is weak. Five is an arbitrary cap for now, but it keeps future prompts small.
 
-A score near 1 means the two texts are close; near 0 means they aren't related. But being the closest isn't the same as being _good_, so I throw out anything below 0.6 and keep only the top five. Otherwise the retriever would hand the model irrelevant text and call it context. These two numbers are guesses for now and will need tuning once there are real documents to test against.
-
-## Step 5: Put it together
+## Running it
 
 ```ts
 // index.ts
 const question = "How to resolve merge conflicts in Git?";
-
-const embeddedSentences = await Promise.all(
-  sentences.map(async (sentence) => ({
-    id: sentence.id,
-    text: sentence.text,
-    embeddings: await generateEmbedding(sentence.text),
-  })),
-);
-
-const questionEmbedding = await generateEmbedding(question);
+// embed sentences + question, then:
 console.log(calculateSimilarities(embeddedSentences, questionEmbedding));
-
-Output: [
-  {
-    id: 20,
-    text: "Understanding Git branches, commits, and merge conflicts",
-    value: 0.8523532989343923,
-  },
-];
 ```
 
 ```sh
-# embedding server running on localhost:11234
 bun install
 bun run typecheck
 bun index.ts
 ```
 
-The Git sentence comes out on top, even though the question never uses the exact phrase from the corpus. It found the right sentence from meaning rather than word overlap, which is the thing I wanted to prove here.
+With the embedding server running:
 
-## Where this leaves us
+```text
+[
+  {
+    id: 20,
+    text: "Understanding Git branches, commits, and merge conflicts",
+    value: 0.8523532989343923,
+  }
+]
+```
 
-After one commit the retrieval loop exists: embedding, similarity, threshold, ranking. Each piece sits in its own file, so I can replace the corpus or the scoring without rewriting everything else. It's not a RAG system yet — the sentences are typed by hand, everything is recomputed on every run, and nothing is sent to a chat model. That's fine for day one.
+Only sentence 20 passed the threshold. The question never uses the exact wording from the corpus, so this is matching meaning, not words.
 
-Next I'll stop typing sentences and start reading my actual course PDFs. That's where the boring, awkward problems usually show up: extracting usable text from PDFs and deciding where one chunk ends and the next begins. Continued in [Episode 2](./episode-2.md).
+## What's here
+
+A retrieval loop I can read from top to bottom. Embedding, scoring, and filtering each live in their own file, so I can change the corpus or the threshold without rewriting the rest.
+
+Still to do: real documents, saved embeddings, and something that answers questions.

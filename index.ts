@@ -1,65 +1,22 @@
-import { calculateSimilarities } from "./src/calculate-similarities";
-import { FixedSizeChunker } from "./src/chunking/chunkers/fixed-size-chunker";
+import { connectDB } from "./src/lib/db";
+import { config } from "dotenv";
+import { uploadAllDocuments } from "./src/utils/upload-all-documents";
 import { generateEmbedding } from "./src/generate-embedding";
-import { ExtractText } from "./src/ingestion/extract-text";
-import { TextExtractorFactory } from "./src/ingestion/extractors/text-extractor.factory";
-import { uploadDocument } from "./src/ingestion/upload";
-import { sentences, type SentenceWithEmbeddings } from "./src/sentences";
+import { chunkRepo } from "./src/repository/chunk.repo";
+import { TOP_N } from "./src/constants";
 
-/*
-const question = "How to resolve merge conflicts in Git?";
+config({
+  path: process.env.NODE_ENV === "production" ? ".env" : ".env.local",
+});
 
-const embeddedSentences = await Promise.all(
-  sentences.map(async (sentence): Promise<SentenceWithEmbeddings> => {
-    const embeddings = (await generateEmbedding(sentence.text)) as number[];
+await connectDB();
 
-    return {
-      id: sentence.id,
-      text: sentence.text,
-      embeddings,
-    };
-  }),
-);
+// Upload documents, chunk it, and save in db
+uploadAllDocuments();
 
+const question =
+  "Instruct: Given a question, retrieve relevant passages from documents that answer the question. Query: What are Hooker's seven general principles?";
 const questionEmbedding = await generateEmbedding(question);
 
-const similarities = calculateSimilarities(
-  embeddedSentences,
-  questionEmbedding,
-);
-
-console.log(similarities);
-*/
-
-// Upload a document and extract text
-const document = await uploadDocument(
-  "./documents/Unit 1 - Introduction to Software Engineering.pdf",
-);
-
-// Extract the text from the file.
-TextExtractorFactory.create(document.type);
-const textExtractor = new ExtractText(
-  TextExtractorFactory.create(document.type),
-);
-
-const res = await textExtractor.process(document);
-console.log(res);
-
-// Create chunk for the document text
-const chunker = new FixedSizeChunker();
-const chunks = chunker.chunk(res);
-console.log(chunks);
-console.log(chunks.length);
-
-// Convert all chunks to embeddings.
-const chunkWithEmbeddings = await Promise.all(
-  chunks.map(async (chunk) => {
-    const embedding = await generateEmbedding(chunk.text);
-    return {
-      ...chunk,
-      embedding,
-    };
-  }),
-);
-
-console.log(chunkWithEmbeddings);
+const topChunks = await chunkRepo.search(questionEmbedding, TOP_N);
+console.log(topChunks);

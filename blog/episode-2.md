@@ -1,25 +1,22 @@
-# Episode 2: Getting text out of real documents
+# Episode 2 — Reading PDFs
 
-*Commit `ef0fdbe` · 28 Nov 2026* · [Previous: Episode 1](./episode-1.md)
+*Commit `ef0fdbe` · 28 Nov 2026 · [Episode 1](./episode-1.md) · [Next: Episode 3](./episode-3.md)*
 
-Last time I proved the retrieval loop with twenty sentences I typed myself. It worked, but it wasn't a document RAG system — it was a demo with training wheels. This commit swaps the imagined corpus for something real: eight PDF notes from my Software Engineering course, plus the front half of the pipeline that takes a file, stores it, works out what kind of file it is, and pulls usable text out of it.
+Last commit used sentences I typed myself. This one starts using my actual course notes: eight PDFs from a Software Engineering class.
 
-## Step 1: Real input files
+The work here is plain plumbing. Put a file somewhere stable, work out what kind of file it is, and get text out of it.
 
-The `documents/` folder now holds the eight course units — intro, process models, project management, requirements, design, testing, metrics, and trends. I'm using my own notes rather than a downloaded dataset because I actually care about the questions I'll ask them later, which makes it much easier to judge whether retrieval is any good.
-
-## Step 2: A place to keep uploads
-
-`src/config/paths.ts` defines a dedicated directory under the home folder:
+## Where documents go
 
 ```ts
+// src/config/paths.ts
 export const APP_PATH = path.join(os.homedir(), ".document-rag");
 export const DOCUMENT_PATH = path.join(APP_PATH, "documents");
 ```
 
-Keeping documents outside the repo matters. The source files shouldn't grow with every PDF I throw at the system, and eventually uploads should work no matter where the original file lives on disk.
+Files live outside the repo. I don't want the project folder to grow every time I add a PDF.
 
-## Step 3: Upload a file
+## Uploading a file
 
 ```ts
 // src/ingestion/upload.ts
@@ -44,11 +41,9 @@ await Bun.write(destinationPath, source);
 return { type: getDocumentTypeFromExtension(extension), destinationPath };
 ```
 
-Only `.pdf` and `.txt` are accepted for now. The upload function copies the file into the storage directory under a random UUID prefix, so two files called `Unit 1.pdf` don't silently overwrite each other. It returns a small `Document` object with the type and the stored path, which is all the rest of the pipeline needs to know.
+Only `.pdf` and `.txt` are allowed for now. I copy the file into storage instead of keeping the original path, so the pipeline works with a fixed snapshot even if I move or delete the source later. The UUID prefix means two files with the same name don't overwrite each other.
 
-## Step 4: Pick the right extractor
-
-A tiny helper maps the file extension to a type (`PDF`, `TXT`, `MARKDOWN`, `DOCX`, or `OTHER`), and a factory turns that type into an extractor:
+## Choosing an extractor
 
 ```ts
 // src/ingestion/extractors/text-extractor.factory.ts
@@ -62,11 +57,9 @@ switch (documentType) {
 }
 ```
 
-This is the seam I care about. When DOCX or Markdown support arrives, it should be a new class and one new `case`, not changes scattered through the pipeline. `ExtractText` is a thin wrapper around the chosen extractor with a `setTextExtractor()` method if I need to swap it later.
+The type comes from the file extension. `MARKDOWN` and `DOCX` exist in the type union but don't have extractors yet. Adding one later means a new class and one more `case`.
 
-## Step 5: Extract and clean the text
-
-PDFs don't hand back clean prose. `unpdf` gives us an array of pages, and a normalizer cleans up the common artefacts:
+## Cleaning up the text
 
 ```ts
 // src/utils/normalize-text.ts
@@ -79,25 +72,31 @@ return raw
   .trim();
 ```
 
-A word broken across two lines becomes one word again, hard wraps inside a paragraph become spaces, and extra blank lines are collapsed. `example.ts` keeps one raw page of extracted text around so I can see exactly what the extractor is producing before deciding how to chunk it. It's not pretty — bullet glyphs and run-together words are still there — but it's a starting point.
+PDF text arrives page by page with odd line breaks. This joins words split across lines, turns hard wraps inside a paragraph into spaces, and collapses extra blank lines. `example.ts` keeps one raw page around so I can see what came out before I decide how to cut it up.
 
-## Step 6: Remember where each page went
-
-The PDF extractor merges the pages into one string with a blank line between them. As it does that, it records the character range of each page:
+## Remembering page positions
 
 ```ts
-return {
-  pageNumber: i + 1,
-  charStart,
-  charEnd: mergedText.length,
-};
+// src/ingestion/extractors/pdf-extractor.ts
+const pageSpan = pages.map((rawPage, i): PageSpan => {
+  if (i > 0) mergedText += "\n\n";
+
+  const charStart = mergedText.length;
+  mergedText += normalizeText(rawPage);
+
+  return {
+    pageNumber: i + 1,
+    charStart,
+    charEnd: mergedText.length,
+  };
+});
 ```
 
-The point is provenance. Once I cut this text into chunks, I want to be able to say "this chunk came from page 4" instead of just "somewhere in the document". That will matter when I start showing sources alongside answers.
+As the pages are joined, each one records where it starts and ends in the merged string. Later, a piece of text can point back to a page instead of just floating somewhere in the document.
 
-## What it actually prints
+## Running it
 
-Running that upload-and-extract snippet against Unit 1 gives this (path shortened, text truncated):
+`uploadDocument()` and `textExtractor.process()` give this. I've cut the long text and the middle of the page list to keep the post readable:
 
 ```text
 document: {
@@ -105,26 +104,25 @@ document: {
   destinationPath: "/Users/bikrant/.document-rag/documents/<uuid>-Unit 1 - Introduction to Software Engineering.pdf",
 }
 
-parsed: {
+{
+  text: "Unit 1 – Introduction to Software Engineering\n\n\n\nWhat is Software? Software is: (1) instructions ... (3) documentation that describes the operatio… [16,369 characters total]",
   totalPages: 30,
-  textLength: 16369,
-  textStart: "Unit 1 – Introduction to Software Engineering\n\n\n\nWhat is Software? Software is: (1) instructions (computer programs) that when executed provide desired features, function, and performance; (2) data structures that enable the programs to adequately manipulate information and (3) documentation that describes the operatio…",
   pageSpan: [
     { pageNumber: 1, charStart: 0, charEnd: 45 },
     { pageNumber: 2, charStart: 47, charEnd: 47 },
     { pageNumber: 3, charStart: 49, charEnd: 599 },
-    ...
+    … 26 more spans …,
+    { pageNumber: 30, charStart: 16143, charEnd: 16369 },
   ],
-  lastPageSpan: [{ pageNumber: 30, charStart: 16143, charEnd: 16369 }],
 }
 ```
 
-Thirty pages become roughly sixteen thousand characters of text. One detail worth noticing: page 2 has `charStart === charEnd`, so it contributed no text at all. Not every page in a slide-style PDF has anything to extract, and the page spans are honest about that.
+The object has the three fields from `ParsedDocument`: `text`, `totalPages`, and `pageSpan`. The character count is just `res.text.length`, which I measured while checking the run; it isn't a field on the object.
 
-## Where this leaves us
+Page 2 came back empty, so its start and end are the same. That happens with slide-style PDFs, and the span shows it instead of pretending the page had text.
 
-This commit turns the project from "a search demo with typed strings" into something with an ingestion path: copy the document in, identify its type, extract the text, clean it up, and keep a map back to the pages. The entry point still runs the old similarity demo first, then uploads Unit 1 and prints the parsed result, so the two halves aren't connected yet. That's intentional — I want to look at the raw output before I decide how to slice it.
+## What's here
 
-Still missing: chunking, embeddings for the course notes, a vector store, and of course a model that answers questions. `MARKDOWN` and `DOCX` are declared but have no extractor, and the page spans aren't used by anything yet.
+The project can now take a real file and return cleaned text with page positions. `index.ts` still runs the sentence demo first, then uploads Unit 1 and prints the parsed result. The two halves aren't connected yet.
 
-Next up: turn one long extracted string into chunks that are small enough to embed and meaningful enough to retrieve. Continued in [Episode 3](./episode-3.md).
+Nothing here is chunked or embedded. That's next.
