@@ -19,6 +19,7 @@ const toRow = (c: ChunkWithEmbedding, documentId: string) => ({
 });
 
 export type ChunkSearchResult = Chunk & {
+  id: string;
   documentId: string;
   similarity: number;
 };
@@ -57,6 +58,7 @@ export const chunkRepo = {
 
     const chunks = rows.map((row: any) => {
       return {
+        id: row.id,
         documentId: row.document_id,
         charEnd: row.char_end,
         charStart: row.char_start,

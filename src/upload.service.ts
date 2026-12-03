@@ -1,5 +1,5 @@
 import { FixedSizeChunker } from "./chunking/chunkers/fixed-size-chunker";
-import { generateEmbedding } from "./generate-embedding";
+import { generateEmbedding } from "./ai/generate-embedding";
 import { ExtractText } from "./ingestion/extract-text";
 import { TextExtractorFactory } from "./ingestion/extractors/text-extractor.factory";
 import { uploadDocument } from "./ingestion/upload";

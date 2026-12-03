@@ -4,6 +4,9 @@
   "type": "module",
   "scripts": {
     "typecheck": "bun check",
+    "dev": "bun --hot server.ts",
+    "start": "bun server.ts",
+    "build": "bun build --compile server.ts --outfile dist/myapp",
     "db:create-migration": "tsx node_modules/knex/bin/cli.js migrate:make",
     "db:push": "dotenv run -f .env.local -- tsx node_modules/knex/bin/cli.js migrate:latest",
     "db:rollback": "dotenv run -f .env.local -- tsx node_modules/knex/bin/cli.js migrate:rollback",
@@ -13,6 +16,8 @@
   "devDependencies": {
     "@types/bun": "latest",
     "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "pino-pretty": "^13.2.0",
     "tsx": "^4.23.15"
   },
@@ -27,6 +32,10 @@
     "openai": "^7.65.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
-    "unpdf": "^2.2.3"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.3",
+    "unpdf": "^2.2.3",
+    "zod": "^4.6.7"
   }
 }
