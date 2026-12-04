@@ -1,5 +1,5 @@
 import { FixedSizeChunker } from "./chunking/chunkers/fixed-size-chunker";
-import { generateEmbedding } from "./ai/generate-embedding";
+import { getEmbeddingProvider } from "./ai/providers";
 import { ExtractText } from "./ingestion/extract-text";
 import { TextExtractorFactory } from "./ingestion/extractors/text-extractor.factory";
 import { uploadDocument } from "./ingestion/upload";
@@ -45,7 +45,9 @@ export const uploadService = {
     logger.info("Converting chunks to embeddings");
     const chunkWithEmbeddings = await Promise.all(
       chunks.map(async (chunk) => {
-        const embedding = await generateEmbedding(chunk.text);
+        const embedding = await getEmbeddingProvider().generateEmbedding(
+          chunk.text,
+        );
         return {
           ...chunk,
           embedding,
