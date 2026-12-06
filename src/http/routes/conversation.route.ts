@@ -1,18 +1,41 @@
-import { Hono, type Context } from "hono";
-import { streamSSE } from "hono/streaming";
+import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import {
   conversationIdParamSchema,
+  listConversationsQuerySchema,
   newConversationSchema,
   sendMessageSchema,
 } from "../schema/conversation";
-import {
-  sendMessageService,
-  type SendMessageEvent,
-} from "../../modules/conversations/send-message.service";
+import { paginationQuerySchema } from "../schema/pagination";
 import { streamMessageResponse } from "../stream-response";
+import { getConversationsUseCase } from "@/src/modules/conversations/usecases/get-conversations.usecase";
+import { getMessagesUseCase } from "@/src/modules/messages/usecases/get-messages.usecase";
 
 const conversationRoute = new Hono().basePath("/conversations");
+
+// List conversations (newest first), paginated
+conversationRoute.get(
+  "/",
+  zValidator("query", listConversationsQuerySchema),
+  async (c) => {
+    const { limit, offset } = c.req.valid("query");
+    const result = await getConversationsUseCase({ limit, offset });
+    return c.json(result);
+  },
+);
+
+// List messages for a conversation (oldest first), paginated
+conversationRoute.get(
+  "/:conversationId/messages",
+  zValidator("param", conversationIdParamSchema),
+  zValidator("query", paginationQuerySchema),
+  async (c) => {
+    const { conversationId } = c.req.valid("param");
+    const { limit, offset } = c.req.valid("query");
+    const result = await getMessagesUseCase(conversationId, { limit, offset });
+    return c.json(result);
+  },
+);
 
 // New conversation for first message
 conversationRoute.post(

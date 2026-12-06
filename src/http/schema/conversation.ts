@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { paginationQuerySchema } from "./pagination";
+
+export const listConversationsQuerySchema = paginationQuerySchema;
 
 export const createConversationSchema = z.object({
   title: z.string().min(1).max(255),
