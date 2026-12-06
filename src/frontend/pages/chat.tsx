@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { MessageSquareIcon, RotateCwIcon } from "lucide-react";
+import { MessageSquareIcon, RotateCwIcon, SparklesIcon } from "lucide-react";
 import { useMessages } from "@/frontend/hooks/use-messages";
 import { useSendMessage } from "@/frontend/hooks/use-send-message";
 import { DEFAULT_PAGE_SIZE } from "@/src/shared/types";
@@ -19,7 +19,7 @@ import {
   MessageScrollerViewport,
   useMessageScroller,
 } from "@/frontend/components/ui/message-scroller";
-import { PromptInput } from "@/frontend/components/conversation/prompt-input";
+import PromptBar from "@/frontend/components/conversation/prompt-bar";
 
 export function ChatPage() {
   const { conversationId = "" } = useParams<{ conversationId: string }>();
@@ -45,7 +45,7 @@ export function ChatPage() {
   };
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 w-full max-w-full flex-1 flex-col overflow-x-hidden bg-[var(--page)]">
       <MessageScrollerProvider
         key={conversationId}
         autoScroll
@@ -57,14 +57,29 @@ export function ChatPage() {
         />
         <MessageScroller>
           <MessageScrollerViewport>
-            <MessageScrollerContent className="mx-auto w-full max-w-3xl px-4 pt-6 pb-44">
+            <MessageScrollerContent className="relative mx-auto w-full max-w-3xl px-5 pt-10 pb-48">
+              <div className="mb-10 flex items-center gap-3 border-b border-[var(--line)] pb-5">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-[var(--accent-tint)] text-[var(--accent-ink)]">
+                  <SparklesIcon className="size-[17px]" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold tracking-[-0.02em] text-[var(--ink)]">
+                    Document assistant
+                  </p>
+                  <p className="text-xs text-[var(--ink-3)]">
+                    Answers grounded in your library
+                  </p>
+                </div>
+              </div>
               {isPending && (
                 <div className="flex flex-col gap-4">
                   {Array.from({ length: 6 }).map((_, index) => (
                     <Skeleton
                       key={index}
                       className={
-                        index % 2 === 1 ? "ml-auto h-14 w-1/2" : "h-24 w-3/4"
+                        index % 2 === 1
+                          ? "ml-auto h-14 w-1/2 rounded-2xl"
+                          : "h-24 w-3/4 rounded-2xl"
                       }
                     />
                   ))}
@@ -84,9 +99,16 @@ export function ChatPage() {
               )}
 
               {!isPending && !isError && data?.items.length === 0 && (
-                <div className="flex flex-1 flex-col items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-                  <MessageSquareIcon className="size-6" />
-                  <p>No messages yet</p>
+                <div className="flex flex-1 flex-col items-center justify-center gap-3 py-24 text-center text-sm text-muted-foreground">
+                  <div className="flex size-12 items-center justify-center rounded-2xl bg-[var(--accent-tint)] text-[var(--accent-ink)]">
+                    <MessageSquareIcon className="size-5" />
+                  </div>
+                  <p className="font-medium text-[var(--ink)]">
+                    A fresh page, ready for your next question
+                  </p>
+                  <p className="max-w-sm text-[var(--ink-2)]">
+                    Ask a follow-up or explore another idea in your documents.
+                  </p>
                 </div>
               )}
 
@@ -191,9 +213,10 @@ export function ChatPage() {
         </MessageScroller>
       </MessageScrollerProvider>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-linear-to-t from-background via-background/95 to-transparent px-4 pt-10 pb-4">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-[var(--page)] px-4 pt-3 pb-4">
         <div className="pointer-events-auto mx-auto w-full max-w-3xl">
-          <PromptInput
+          <PromptBar
+            demo={false}
             onSend={(text) => void send(text)}
             disabled={isStreaming}
           />

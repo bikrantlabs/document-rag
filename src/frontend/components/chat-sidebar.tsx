@@ -2,16 +2,15 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router";
 import {
   ChevronDownIcon,
-  MessageSquareIcon,
-  PlusIcon,
   RotateCwIcon,
+  UsersIcon,
 } from "lucide-react";
+import { SidebarTrigger } from "@/frontend/components/ui/sidebar";
 import { useConversations } from "@/frontend/hooks/use-conversations";
 import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
-  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
@@ -46,33 +45,38 @@ export function ChatSidebar({
     activeConversationId ?? location.pathname.match(/^\/c\/([^/]+)/)?.[1];
 
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader>
+    <Sidebar collapsible="icon" className="border-r border-[var(--line)] bg-[var(--canvas)]">
+      <SidebarHeader className="px-3 pt-3">
+        <div className="flex justify-end">
+          <SidebarTrigger className="text-[var(--ink-2)] hover:bg-[var(--hover)] active:scale-[0.96]" aria-label="Collapse sidebar" />
+        </div>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" tooltip="New chat" onClick={onNewChat}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <MessageSquareIcon className="size-4" />
+            <SidebarMenuButton size="lg" tooltip="New chat" onClick={onNewChat} className="h-10 rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-[var(--ink)] shadow-[0_1px_2px_oklch(0.2_0.02_260_/_0.06)] hover:bg-[var(--hover)] active:scale-[0.98]">
+              <div className="flex flex-1 items-center text-left">
+                <span className="truncate text-[13px] font-medium">New chat</span>
               </div>
-              <div className="grid flex-1 text-left leading-tight">
-                <span className="truncate font-medium">Chats</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  Document assistant
-                </span>
-              </div>
-              <PlusIcon className="ml-auto" />
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Conversations</SidebarGroupLabel>
-          <SidebarGroupAction title="New chat" onClick={onNewChat}>
-            <PlusIcon />
-            <span className="sr-only">New chat</span>
-          </SidebarGroupAction>
+      <SidebarContent className="px-2 pt-5">
+        <SidebarGroup className="gap-1">
+          <SidebarMenu className="mb-4">
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                render={<Link to="/users" />}
+                isActive={location.pathname === "/users"}
+                tooltip="People"
+                className="h-9 rounded-md px-3 text-[13px] text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)] data-active:bg-[var(--surface)] data-active:text-[var(--ink)]"
+              >
+                <UsersIcon className="text-[var(--ink-3)]" strokeWidth={1.7} />
+                <span>People</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+          <SidebarGroupLabel className="h-7 px-3 text-[11px] font-medium tracking-[0.01em] text-[var(--ink-3)]">Recent chats</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {isPending &&
@@ -93,8 +97,8 @@ export function ChatSidebar({
 
               {data?.items.length === 0 && (
                 <SidebarMenuItem>
-                  <p className="px-2 py-1.5 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-                    No conversations yet
+                  <p className="px-3 py-2 text-xs leading-5 text-[var(--ink-3)] group-data-[collapsible=icon]:hidden">
+                    Your conversations will appear here.
                   </p>
                 </SidebarMenuItem>
               )}
@@ -106,8 +110,8 @@ export function ChatSidebar({
                     isActive={conversation.id === activeId}
                     tooltip={conversation.title}
                     onClick={() => onSelectConversation?.(conversation)}
+                    className="h-9 rounded-md px-3 text-[13px] text-[var(--ink-2)] transition-[background-color,color,transform] duration-150 ease-out hover:bg-[var(--hover)] hover:text-[var(--ink)] active:scale-[0.98] data-active:bg-[var(--surface)] data-active:text-[var(--ink)] data-active:shadow-[0_0_0_1px_var(--line)]"
                   >
-                    <MessageSquareIcon />
                     <span>{conversation.title}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>

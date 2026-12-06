@@ -1,9 +1,10 @@
-import { Streamdown } from "streamdown";
+import { Streamdown, defaultComponents } from "streamdown";
 import { code } from "@streamdown/code";
 import { mermaid } from "@streamdown/mermaid";
 import { math } from "@streamdown/math";
 import { cjk } from "@streamdown/cjk";
 // import "katex/dist/katex.min.css";
+const DefaultTable = defaultComponents.table;
 
 export function Markdown(props: { children: string }) {
   return (
@@ -14,11 +15,7 @@ export function Markdown(props: { children: string }) {
         math: math,
         cjk: cjk,
       }}
-      components={{
-        table: ({ children, className }) => (
-          <table className={className}>{children}</table>
-        ),
-      }}
+      tableMaxHeight={0}
     >
       {props.children}
     </Streamdown>

@@ -263,7 +263,7 @@
   --shadow-overlay: var(--shadow-overlay);
 
   /* type */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Cabinet Grotesk", "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono-face), ui-monospace, "SF Mono", monospace;
 
   /* radii — chips 6, controls 8, cards 10, windows 14, pills 999 */
@@ -287,16 +287,7 @@ html {
 }
 
 body {
-  background-color: var(--stripe-bg);
-  background-image: repeating-linear-gradient(
-    -45deg,
-    transparent 0,
-    transparent 7px,
-    var(--stripe) 7px,
-    var(--stripe) 8px
-  );
-  /* Pin the stripe pattern to the viewport so it stays put on scroll. */
-  background-attachment: fixed;
+  background-color: var(--page);
   color: var(--ink);
   font-feature-settings: "cv11", "ss01";
   font-size: 14px;

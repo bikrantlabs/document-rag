@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { MessageSquareIcon, RotateCwIcon } from "lucide-react";
-import { PromptInput } from "./prompt-input";
+import { ArrowUpRightIcon, BookOpenIcon, FileSearchIcon, LightbulbIcon, RotateCwIcon } from "lucide-react";
+import PromptBar from "./prompt-bar";
 import { useSendMessage } from "@/frontend/hooks/use-send-message";
 import { Message, MessageContent } from "@/frontend/components/ui/message";
 import { Bubble, BubbleContent } from "@/frontend/components/ui/bubble";
@@ -13,6 +13,7 @@ export function NewConversation() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [suggestedPrompt, setSuggestedPrompt] = useState("");
 
   const onComplete = useCallback(
     async (conversationId: string | null) => {
@@ -40,22 +41,31 @@ export function NewConversation() {
   };
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 w-full max-w-full flex-1 flex-col overflow-x-hidden bg-[var(--page)]">
       {message === null ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 pb-44 text-center">
-          <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <MessageSquareIcon className="size-5" />
+        <section className="flex flex-1 flex-col justify-center overflow-x-hidden px-5 pb-40 pt-8 sm:px-8">
+          <div className="mx-auto flex w-full max-w-3xl flex-col">
+            <h1 className="max-w-2xl font-sans text-4xl font-medium leading-[1.08] tracking-[-0.045em] text-[var(--ink)] sm:text-5xl">Ask your documents a question.</h1>
+            <p className="mt-3 max-w-lg text-[15px] leading-6 text-[var(--ink-2)]">Get answers based on the files in your library.</p>
+            <div className="mt-10 grid w-full grid-cols-1 gap-x-10 text-left sm:grid-cols-2">
+              {[
+                { icon: BookOpenIcon, title: "Find the key ideas", prompt: "Summarize the key ideas across my documents" },
+                { icon: FileSearchIcon, title: "Compare concepts", prompt: "Compare the main concepts covered in my documents" },
+                { icon: LightbulbIcon, title: "Make it clearer", prompt: "Explain a difficult concept in simple terms" },
+                { icon: ArrowUpRightIcon, title: "Explore a topic", prompt: "What should I know about the most important topics here?" },
+              ].map(({ icon: Icon, title, prompt }) => (
+                <button key={title} type="button" onClick={() => setSuggestedPrompt(prompt)} className="group flex min-h-14 items-center gap-3 border-b border-[var(--line)] py-3 text-left transition-colors hover:text-[var(--accent-ink)]">
+                  <Icon className="size-4 shrink-0 text-[var(--ink-3)] group-hover:text-[var(--accent-ink)]" strokeWidth={1.8} />
+                  <span className="flex-1 text-sm text-[var(--ink)]">{title}</span>
+                  <ArrowUpRightIcon className="size-4 text-[var(--ink-3)] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="space-y-1">
-            <h1 className="text-lg font-medium">Start a conversation</h1>
-            <p className="text-sm text-muted-foreground">
-              Ask a question about your documents.
-            </p>
-          </div>
-        </div>
+        </section>
       ) : (
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-6 pb-44">
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 pt-10 pb-44">
             <Message align="end">
               <MessageContent>
                 <Bubble align="end" variant="muted">
@@ -97,11 +107,13 @@ export function NewConversation() {
         </div>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-linear-to-t from-background via-background/95 to-transparent px-4 pt-10 pb-4">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-[var(--page)] px-4 pt-3 pb-4">
         <div className="pointer-events-auto mx-auto w-full max-w-3xl">
-          <PromptInput
+          <PromptBar
+            demo={false}
             onSend={(text) => void send(text)}
             disabled={isStreaming}
+            suggestedPrompt={suggestedPrompt}
           />
         </div>
       </div>
