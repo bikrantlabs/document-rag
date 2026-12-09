@@ -6,21 +6,23 @@
 // It deliberately knows nothing about HTTP/SSE. The route turns `events` into
 // an SSE response.
 
-import { getEmbeddingProvider, getLLMProvider } from "../../ai/providers";
+import type { RetrievedContext } from "@/src/shared/types";
+import { reciprocalRankFusion } from "@/src/utils/reciprocal-rank-fusion";
 import type { ChatMessage } from "../../ai/llm-provider.interface";
+import { getEmbeddingProvider, getLLMProvider } from "../../ai/providers";
 import { TOP_N } from "../../constants";
 import { chunkRepo } from "../../repository/chunk.repo";
-import { chunksToString } from "../../utils/chunks-to-string";
+import { chunksToContext } from "../../utils/chunks-to-string";
+import { messageRepo } from "../messages/message.repo";
 import { conversationRepo } from "./conversation.repo";
 import type { Conversation } from "./types";
 import { createConversationUseCase } from "./usecases/create-conversation.usecase";
 import { createMessageUseCase } from "./usecases/create-message.usecase";
 import { StreamMessageUseCase } from "./usecases/stream-message.usecase";
-import { messageRepo } from "../messages/message.repo";
 
 export type SendMessageEvent =
   | { type: "token"; token: string }
-  | { type: "done"; messageId: string };
+  | { type: "done"; messageId: string; retrievedContext: string };
 
 export async function sendMessageService(data: {
   message: string;
@@ -65,14 +67,15 @@ export async function sendMessageService(data: {
   // Fetch the chunks from db.
   const questionEmbedding =
     await getEmbeddingProvider().generateEmbedding(message);
-  const topChunks = await chunkRepo.vectorSearch(questionEmbedding, TOP_N);
 
   const [vectorResult, fullTextResult] = await Promise.all([
     chunkRepo.vectorSearch(questionEmbedding, TOP_N),
     chunkRepo.fullTextSearch(message, TOP_N),
   ]);
-  console.log("Vector results:", vectorResult);
-  console.log("Keyword results:", fullTextResult);
+
+  const fused = reciprocalRankFusion([vectorResult, fullTextResult], {
+    limit: 3,
+  });
 
   const streamMessage = new StreamMessageUseCase(getLLMProvider());
 
@@ -81,7 +84,7 @@ export async function sendMessageService(data: {
 
     for await (const token of streamMessage.execute({
       question: message,
-      context: chunksToString(topChunks),
+      context: JSON.stringify(chunksToContext(fused)),
       history,
     })) {
       answer += token;
@@ -94,7 +97,11 @@ export async function sendMessageService(data: {
       role: "assistant",
     });
 
-    yield { type: "done", messageId: assistantMessage.id };
+    yield {
+      type: "done",
+      messageId: assistantMessage.id,
+      retrievedContext: JSON.stringify(chunksToContext(fused)),
+    };
   }
 
   return { conversation, events: events() };

@@ -13,3 +13,12 @@ export type PaginatedResult<T> = {
   offset: number;
   hasMore: boolean;
 };
+
+export type RetrievedContext = {
+  chunkId: string;
+  documentId: string;
+  documentName: string;
+  pageStart: number | undefined;
+  pageEnd: number | undefined;
+  content: string;
+};

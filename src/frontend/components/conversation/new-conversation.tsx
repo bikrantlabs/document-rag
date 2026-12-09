@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRightIcon, BookOpenIcon, FileSearchIcon, LightbulbIcon, RotateCwIcon } from "lucide-react";
+import {
+  ArrowUpRightIcon,
+  BookOpenIcon,
+  FileSearchIcon,
+  LightbulbIcon,
+  RotateCwIcon,
+} from "lucide-react";
 import PromptBar from "./prompt-bar";
 import { useSendMessage } from "@/frontend/hooks/use-send-message";
 import { Message, MessageContent } from "@/frontend/components/ui/message";
 import { Bubble, BubbleContent } from "@/frontend/components/ui/bubble";
 import { Markdown } from "@/frontend/components/ui/markdown";
 import { Button } from "@/frontend/components/ui/button";
+import type { RetrievedContext } from "@/src/shared/types";
 
 export function NewConversation() {
   const navigate = useNavigate();
@@ -16,7 +23,10 @@ export function NewConversation() {
   const [suggestedPrompt, setSuggestedPrompt] = useState("");
 
   const onComplete = useCallback(
-    async (conversationId: string | null) => {
+    async (
+      conversationId: string | null,
+      retrievedContext: RetrievedContext[] | null,
+    ) => {
       if (!conversationId) {
         throw new Error("The server did not return a conversation.");
       }
@@ -45,18 +55,49 @@ export function NewConversation() {
       {message === null ? (
         <section className="flex flex-1 flex-col justify-center overflow-x-hidden px-5 pb-40 pt-8 sm:px-8">
           <div className="mx-auto flex w-full max-w-3xl flex-col">
-            <h1 className="max-w-2xl font-sans text-4xl font-medium leading-[1.08] tracking-[-0.045em] text-[var(--ink)] sm:text-5xl">Ask your documents a question.</h1>
-            <p className="mt-3 max-w-lg text-[15px] leading-6 text-[var(--ink-2)]">Get answers based on the files in your library.</p>
+            <h1 className="max-w-2xl font-sans text-4xl font-medium leading-[1.08] tracking-[-0.045em] text-[var(--ink)] sm:text-5xl">
+              Ask your documents a question.
+            </h1>
+            <p className="mt-3 max-w-lg text-[15px] leading-6 text-[var(--ink-2)]">
+              Get answers based on the files in your library.
+            </p>
             <div className="mt-10 grid w-full grid-cols-1 gap-x-10 text-left sm:grid-cols-2">
               {[
-                { icon: BookOpenIcon, title: "Find the key ideas", prompt: "Summarize the key ideas across my documents" },
-                { icon: FileSearchIcon, title: "Compare concepts", prompt: "Compare the main concepts covered in my documents" },
-                { icon: LightbulbIcon, title: "Make it clearer", prompt: "Explain a difficult concept in simple terms" },
-                { icon: ArrowUpRightIcon, title: "Explore a topic", prompt: "What should I know about the most important topics here?" },
+                {
+                  icon: BookOpenIcon,
+                  title: "Find the key ideas",
+                  prompt: "Summarize the key ideas across my documents",
+                },
+                {
+                  icon: FileSearchIcon,
+                  title: "Compare concepts",
+                  prompt: "Compare the main concepts covered in my documents",
+                },
+                {
+                  icon: LightbulbIcon,
+                  title: "Make it clearer",
+                  prompt: "Explain a difficult concept in simple terms",
+                },
+                {
+                  icon: ArrowUpRightIcon,
+                  title: "Explore a topic",
+                  prompt:
+                    "What should I know about the most important topics here?",
+                },
               ].map(({ icon: Icon, title, prompt }) => (
-                <button key={title} type="button" onClick={() => setSuggestedPrompt(prompt)} className="group flex min-h-14 items-center gap-3 border-b border-[var(--line)] py-3 text-left transition-colors hover:text-[var(--accent-ink)]">
-                  <Icon className="size-4 shrink-0 text-[var(--ink-3)] group-hover:text-[var(--accent-ink)]" strokeWidth={1.8} />
-                  <span className="flex-1 text-sm text-[var(--ink)]">{title}</span>
+                <button
+                  key={title}
+                  type="button"
+                  onClick={() => setSuggestedPrompt(prompt)}
+                  className="group flex min-h-14 items-center gap-3 border-b border-[var(--line)] py-3 text-left transition-colors hover:text-[var(--accent-ink)]"
+                >
+                  <Icon
+                    className="size-4 shrink-0 text-[var(--ink-3)] group-hover:text-[var(--accent-ink)]"
+                    strokeWidth={1.8}
+                  />
+                  <span className="flex-1 text-sm text-[var(--ink)]">
+                    {title}
+                  </span>
                   <ArrowUpRightIcon className="size-4 text-[var(--ink-3)] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </button>
               ))}

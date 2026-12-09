@@ -38,7 +38,13 @@ export async function streamMessageResponse(
       if (event.type === "token") {
         await safeWrite("token", JSON.stringify({ token: event.token }));
       } else {
-        await safeWrite("done", JSON.stringify({ messageId: event.messageId }));
+        await safeWrite(
+          "done",
+          JSON.stringify({
+            messageId: event.messageId,
+            retrievedContext: event.retrievedContext,
+          }),
+        );
       }
 
       // Intentionally do not break on disconnect: draining the generator lets

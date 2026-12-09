@@ -77,21 +77,29 @@ export const chunkRepo = {
           )
         END AS query
       FROM lex
+    ),
+    matched AS (
+      SELECT
+        c.id, c.document_id, d.display_name AS document_name, c.chunk_index,
+        c.content, c.metadata, c.char_start, c.char_end, c.page_start, c.page_end,
+        ts_rank_cd(c.search_vector, q.query, 32) AS rank,
+        (
+          SELECT CAST(COUNT(*) AS int)
+          FROM unnest(q.terms) AS t
+          WHERE t = ANY (tsvector_to_array(c.search_vector))
+        ) AS matched_terms,
+        cardinality(q.terms) AS total_terms
+      FROM document_chunks c
+      JOIN documents d ON d.id = c.document_id
+      CROSS JOIN q
+      WHERE c.search_vector @@ q.query   -- NULL query (all stopwords) => no rows
     )
     SELECT
-      c.id, c.document_id, d.display_name AS document_name, c.chunk_index,
-      c.content, c.metadata, c.char_start, c.char_end, c.page_start, c.page_end,
-      ts_rank_cd(c.search_vector, q.query, 32) AS rank,
-      (
-        SELECT CAST(COUNT(*) AS int)
-        FROM unnest(q.terms) AS t
-        WHERE t = ANY (tsvector_to_array(c.search_vector))
-      ) AS matched_terms
-    FROM document_chunks c
-    JOIN documents d ON d.id = c.document_id
-    CROSS JOIN q
-    WHERE c.search_vector @@ q.query   -- NULL query (all stopwords) => no rows
-    ORDER BY rank DESC
+      id, document_id, document_name, chunk_index, content, metadata,
+      char_start, char_end, page_start, page_end, rank, matched_terms
+    FROM matched
+    WHERE matched_terms >= LEAST(2, total_terms)
+    ORDER BY matched_terms DESC, rank DESC
     LIMIT ?
     `,
       [text, limit],
