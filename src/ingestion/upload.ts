@@ -32,13 +32,15 @@ export async function uploadDocument(
   await mkdir(DOCUMENT_PATH, { recursive: true });
 
   // Unique prefix so two uploads with the same file name don't overwrite each other.
-  const documentName = `${crypto.randomUUID()}-${basename(sourcePath)}`;
+  const originalName = basename(sourcePath);
+  const documentName = `${crypto.randomUUID()}-${originalName}`;
   const destinationPath = join(DOCUMENT_PATH, documentName);
 
   await Bun.write(destinationPath, source);
 
   const document: Document = {
     name: documentName,
+    displayName: originalName,
     hash,
     destinationPath,
     type: documentType,

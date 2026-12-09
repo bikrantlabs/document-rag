@@ -5,6 +5,7 @@ export function chunksToString(chunks: ChunkSearchResult[]) {
     chunks.map((chunk) => ({
       chunkId: chunk.id,
       documentId: chunk.documentId,
+      documentName: chunk.documentName,
       pageStart: chunk.pageStart,
       pageEnd: chunk.pageEnd,
       content: chunk.text,

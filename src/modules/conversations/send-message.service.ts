@@ -47,10 +47,12 @@ export async function sendMessageService(data: {
   // Load prior turns before persisting the new user message, so history does
   // not include the message we are about to answer.
   const history: ChatMessage[] = conversationId
-    ? (await messageRepo.findByConversationId(conversationIdValue)).map((m) => ({
-        role: m.role,
-        content: m.content,
-      }))
+    ? (await messageRepo.findByConversationId(conversationIdValue)).map(
+        (m) => ({
+          role: m.role,
+          content: m.content,
+        }),
+      )
     : [];
 
   // First save user message
@@ -63,7 +65,14 @@ export async function sendMessageService(data: {
   // Fetch the chunks from db.
   const questionEmbedding =
     await getEmbeddingProvider().generateEmbedding(message);
-  const topChunks = await chunkRepo.search(questionEmbedding, TOP_N);
+  const topChunks = await chunkRepo.vectorSearch(questionEmbedding, TOP_N);
+
+  const [vectorResult, fullTextResult] = await Promise.all([
+    chunkRepo.vectorSearch(questionEmbedding, TOP_N),
+    chunkRepo.fullTextSearch(message, TOP_N),
+  ]);
+  console.log("Vector results:", vectorResult);
+  console.log("Keyword results:", fullTextResult);
 
   const streamMessage = new StreamMessageUseCase(getLLMProvider());
 

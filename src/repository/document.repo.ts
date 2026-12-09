@@ -1,10 +1,10 @@
-import type { PoolClient } from "pg";
 import type { Document } from "../ingestion/types";
 import { getDb, type Trx } from "../lib/db";
 
 export type DocumentRow = {
   id: string;
   name: string;
+  display_name: string;
   hash: string;
   storage_path: string;
   mime_type: string;
@@ -19,6 +19,7 @@ const documentRepo = {
     const [data] = await trx("documents")
       .insert({
         name: doc.name,
+        display_name: doc.displayName,
         mime_type: doc.type,
         hash: doc.hash,
         storage_path: doc.destinationPath,
@@ -32,6 +33,7 @@ const documentRepo = {
     return {
       id: data.id,
       name: data.name,
+      displayName: data.display_name,
       hash: doc.hash,
       destinationPath: data.storage_path,
       type: data.mime_type,

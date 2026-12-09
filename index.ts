@@ -19,15 +19,20 @@ await connectDB();
 // Upload documents, chunk it, and save in db
 uploadAllDocuments();
 
-const query = "Explain hooker's principle";
+const query = "How do i perform efficient software testing?";
 const question = `Instruct: Given a question, retrieve relevant passages from documents that answer the question. Query: ${query}`;
 const questionEmbedding =
   await getEmbeddingProvider().generateEmbedding(question);
 
-const topChunks = await chunkRepo.search(questionEmbedding, TOP_N);
+const [vectorResult, fullTextResult] = await Promise.all([
+  chunkRepo.vectorSearch(questionEmbedding, TOP_N),
+  chunkRepo.fullTextSearch(query, TOP_N),
+]);
+// console.log("Vector results:", vectorResult);
+console.log("Keyword results:", fullTextResult);
 // console.log(topChunks);
 const context = JSON.stringify(
-  topChunks.map((chunk) => ({
+  vectorResult.map((chunk) => ({
     chunkId: chunk.id,
     documentId: chunk.documentId,
     pageStart: chunk.pageStart,
