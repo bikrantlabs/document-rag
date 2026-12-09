@@ -3,7 +3,10 @@ import type {
   ChunkWithEmbedding,
   ChunkWithSimilarity,
 } from "../chunking/chunkers/chunking.interface";
-import { BATCH_CHUNKS_INSERT_SIZE } from "../constants";
+import {
+  BATCH_CHUNKS_INSERT_SIZE,
+  MINIMUM_SIMILARITY_VALUE,
+} from "../constants";
 import { getDb, type Trx } from "../lib/db";
 
 const toRow = (c: ChunkWithEmbedding, documentId: string) => ({
@@ -56,7 +59,12 @@ export const chunkRepo = {
       [vec, vec, limit],
     );
 
-    const chunks = rows.map((row: any) => {
+    // Mutates original
+    const filtered = rows.filter(
+      (row: any) => row.similarity > MINIMUM_SIMILARITY_VALUE,
+    );
+
+    const chunks = filtered.map((row: any) => {
       return {
         id: row.id,
         documentId: row.document_id,
