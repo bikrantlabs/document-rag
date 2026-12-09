@@ -14,24 +14,35 @@ export async function streamMessageResponse(
   const { conversation, events } = await sendMessageService(data);
 
   return streamSSE(c, async (stream) => {
-    // Let the client know which conversation was created before tokens arrive.
-    await stream.writeSSE({
-      event: "conversation",
-      data: JSON.stringify(conversation),
+    let disconnected = false;
+    stream.onAbort(() => {
+      disconnected = true;
     });
+
+    const safeWrite = async (eventName: string, data: string) => {
+      if (disconnected) return;
+      try {
+        await stream.writeSSE({ event: eventName, data });
+      } catch {
+        // Client disconnected mid-stream. Stop writing, but keep draining
+        // `events` below so sendMessageService runs to completion and saves the
+        // full assistant message.
+        disconnected = true;
+      }
+    };
+
+    // Let the client know which conversation was created before tokens arrive.
+    await safeWrite("conversation", JSON.stringify(conversation));
 
     for await (const event of events as AsyncGenerator<SendMessageEvent>) {
       if (event.type === "token") {
-        await stream.writeSSE({
-          event: "token",
-          data: JSON.stringify({ token: event.token }),
-        });
+        await safeWrite("token", JSON.stringify({ token: event.token }));
       } else {
-        await stream.writeSSE({
-          event: "done",
-          data: JSON.stringify({ messageId: event.messageId }),
-        });
+        await safeWrite("done", JSON.stringify({ messageId: event.messageId }));
       }
+
+      // Intentionally do not break on disconnect: draining the generator lets
+      // sendMessageService finish generating and persist the assistant reply.
     }
   });
 }

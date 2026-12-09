@@ -19,14 +19,13 @@ await connectDB();
 // Upload documents, chunk it, and save in db
 uploadAllDocuments();
 
-const query = "How to make a pizza?";
+const query = "Explain hooker's principle";
 const question = `Instruct: Given a question, retrieve relevant passages from documents that answer the question. Query: ${query}`;
-const questionEmbedding = await getEmbeddingProvider().generateEmbedding(
-  question,
-);
+const questionEmbedding =
+  await getEmbeddingProvider().generateEmbedding(question);
 
 const topChunks = await chunkRepo.search(questionEmbedding, TOP_N);
-console.log(topChunks);
+// console.log(topChunks);
 const context = JSON.stringify(
   topChunks.map((chunk) => ({
     chunkId: chunk.id,
@@ -38,8 +37,8 @@ const context = JSON.stringify(
   null,
   2,
 );
-const answer = await getLLMProvider().generateAnswer({
-  question: query,
-  context,
-});
-console.log(answer);
+// const answer = await getLLMProvider().generateAnswer({
+//   question: query,
+//   context,
+// });
+// console.log(answer);
