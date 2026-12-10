@@ -9,9 +9,32 @@ import { chunkRepo } from "./repository/chunk.repo";
 import { documentRepo } from "./repository/document.repo";
 import { hashFile } from "./utils/hash-file";
 
+const EMBEDDING_CONCURRENCY = 5;
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let index = 0;
+
+  const workers = Array.from(
+    { length: Math.min(concurrency, items.length) },
+    async () => {
+      while (index < items.length) {
+        const currentIndex = index++;
+        results[currentIndex] = await fn(items[currentIndex]!);
+      }
+    },
+  );
+
+  await Promise.all(workers);
+  return results;
+}
+
 export const uploadService = {
   upload: async (path: string) => {
-    // TODO: Check if the document hash already exists in db,
     const documentHash = await hashFile(path);
     const exists = await documentRepo.findUniqueByHash(documentHash);
     if (exists) {
@@ -41,10 +64,12 @@ export const uploadService = {
     logger.info(`Chunking document ${document.name} using ...` + chunker.name);
     const chunks = chunker.chunk(parsedDocument);
 
-    // Convert all chunks to embeddings.
+    // Convert all chunks to embeddings with bounded concurrency.
     logger.info("Converting chunks to embeddings");
-    const chunkWithEmbeddings = await Promise.all(
-      chunks.map(async (chunk) => {
+    const chunkWithEmbeddings = await mapWithConcurrency(
+      chunks,
+      EMBEDDING_CONCURRENCY,
+      async (chunk) => {
         const embedding = await getEmbeddingProvider().generateEmbedding(
           chunk.text,
         );
@@ -52,15 +77,15 @@ export const uploadService = {
           ...chunk,
           embedding,
         };
-      }),
+      },
     );
 
-    withTransaction(async (client) => {
+    await withTransaction(async (client) => {
       logger.info(`Inserting document ${document.name} in database`);
       const doc = await documentRepo.create(document, client);
 
-      (logger.info("Inserting chunks in database"),
-        await chunkRepo.createMany(chunkWithEmbeddings, doc.id, client));
+      logger.info("Inserting chunks in database");
+      await chunkRepo.createMany(chunkWithEmbeddings, doc.id, client);
       logger.info("Transaction Successful!");
     });
   },
