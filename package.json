@@ -11,7 +11,8 @@
     "db:push": "dotenv run -f .env.local -- tsx node_modules/knex/bin/cli.js migrate:latest",
     "db:rollback": "dotenv run -f .env.local -- tsx node_modules/knex/bin/cli.js migrate:rollback",
     "db:redo": "dotenv run -f .env.local -- tsx node_modules/knex/bin/cli.js migrate:rollback && dotenv run -f .env.local -- tsx node_modules/knex/bin/cli.js migrate:latest",
-    "db:status": "dotenv run -f .env.local -- tsx node_modules/knex/bin/cli.js migrate:list"
+    "db:status": "dotenv run -f .env.local -- tsx node_modules/knex/bin/cli.js migrate:list",
+    "db:reset": "docker compose stop postgres && docker compose rm -f postgres && VOL=$(docker volume ls -q --filter label=com.docker.compose.volume=postgres_data) && if [ -n \"$VOL\" ]; then docker volume rm $VOL; fi && docker compose up -d postgres && until docker exec rag-postgres pg_isready -U postgres -d document_rag >/dev/null 2>&1; do sleep 1; done && bun run db:push"
   },
   "devDependencies": {
     "@types/bun": "latest",
@@ -28,6 +29,7 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@hono/zod-validator": "^0.9.1",
+    "@huggingface/transformers": "^4.3.2",
     "@shadcn/react": "^0.3.1",
     "@streamdown/cjk": "^1.0.5",
     "@streamdown/code": "^2.0.1",

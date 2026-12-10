@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sendConversationMessage } from "../api/send-conversation-message";
+import type { RetrievedContext } from "@/src/shared/types";
 
 type UseSendMessageOptions = {
   conversationId?: string | null;
   projectId?: string | null;
-  onComplete: (conversationId: string | null) => void | Promise<void>;
+  onComplete: (
+    conversationId: string | null,
+    retrievedContext: RetrievedContext[] | null,
+  ) => void | Promise<void>;
 };
 
 export function useSendMessage({
@@ -46,12 +50,14 @@ export function useSendMessage({
           projectId,
           signal: controller.signal,
         })) {
+          console.log(event);
           if (event.type === "conversation") {
             activeConversationId = event.conversation.id;
           } else if (event.type === "token") {
             setAnswer((current) => current + event.token);
-          } else {
-            await onComplete(activeConversationId);
+          } else if (event.type === "done") {
+            const retrievedContext = event.retrievedContext;
+            await onComplete(activeConversationId, retrievedContext);
             setMessage(null);
             setIsStreaming(false);
             return;

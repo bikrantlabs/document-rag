@@ -33,7 +33,8 @@ export async function up(knex: Knex): Promise<void> {
     })
     .createTable("documents", (table) => {
       table.uuid("id").primary().defaultTo(knex.fn.uuid());
-      table.string("name").notNullable();
+      table.string("name").notNullable().unique();
+      table.string("display_name").notNullable();
       table.string("hash").notNullable().unique();
       table.string("mime_type");
       table.string("storage_path").notNullable();
@@ -76,12 +77,27 @@ export async function up(knex: Knex): Promise<void> {
       timestamps(table);
     });
 
+  // Add search_vector
+  await knex.raw(`
+    ALTER TABLE document_chunks
+    ADD COLUMN search_vector TSVECTOR
+    GENERATED ALWAYS AS (
+      to_tsvector('english', content)
+    ) STORED;
+  `);
+
+  await knex.raw(`
+    CREATE INDEX document_chunks_fts_idx
+    ON document_chunks
+    USING GIN (search_vector);
+  `);
+
   await knex.raw(`
     CREATE INDEX document_chunks_embedding_idx
     ON document_chunks USING hnsw (embedding vector_cosine_ops)
   `);
 }
-
+// Dropping the table drops the indexes too
 export async function down(knex: Knex): Promise<void> {
   await knex.schema
     .dropTable("messages")

@@ -1,5 +1,5 @@
 export const MINIMUM_SIMILARITY_VALUE = 0.4; // minimum threshold to accept the similarity.
-export const TOP_N = 3; // Return top n result from search
+export const TOP_N = 20; // Return top n result from search
 
 /**
  * While inserting chunks into database at once, use specified batch size.

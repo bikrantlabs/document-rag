@@ -1,9 +1,10 @@
 import type { Conversation } from "@/src/modules/conversations/types";
+import type { RetrievedContext } from "@/src/shared/types";
 
 export type ConversationMessageEvent =
   | { type: "conversation"; conversation: Conversation }
   | { type: "token"; token: string }
-  | { type: "done"; messageId: string };
+  | { type: "done"; messageId: string; retrievedContext: RetrievedContext[] };
 
 type SendConversationMessageOptions = {
   conversationId?: string | null;
@@ -83,7 +84,13 @@ function parseSseEvent(raw: string): ConversationMessageEvent | null {
     case "token":
       return { type: "token", token: String(payload.token ?? "") };
     case "done":
-      return { type: "done", messageId: String(payload.messageId ?? "") };
+      return {
+        type: "done",
+        messageId: String(payload.messageId ?? ""),
+        retrievedContext: JSON.parse(
+          payload.retrievedContext,
+        ) as RetrievedContext[],
+      };
     default:
       return null;
   }
