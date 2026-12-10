@@ -1,3 +1,11 @@
+// Send Message service collocates a two-way chat between user and assistant.
+// User instantiates with a message, the service generates embeddings, gets the
+// relevant chunks, then streams the assistant's reply. If no conversationId is
+// passed, a new conversation is created first.
+//
+// It deliberately knows nothing about HTTP/SSE. The route turns `events` into
+// an SSE response.
+
 import type { RetrievedContext } from "@/src/shared/types";
 import type { ChatMessage } from "../../ai/llm-provider.interface";
 import { getLLMProvider } from "../../ai/providers";
@@ -54,6 +62,7 @@ export async function sendMessageService(data: {
   });
 
   const context = await getContextService(message);
+  const hasContext = context.length > 0;
   const streamMessage = new StreamMessageUseCase(getLLMProvider());
 
   async function* events(): AsyncGenerator<SendMessageEvent> {
@@ -61,7 +70,7 @@ export async function sendMessageService(data: {
 
     for await (const token of streamMessage.execute({
       question: message,
-      context: JSON.stringify(context),
+      context: hasContext ? JSON.stringify(context) : undefined,
       history,
     })) {
       answer += token;
