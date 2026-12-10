@@ -20,7 +20,7 @@ export async function getContextService(message: string): Promise<RetrievedConte
     limit: 20,
   });
 
-  const best = rerank(message, chunksToContext(candidates))
+  const best = await rerank(message, chunksToContext(candidates))
 
   return best;
 }
