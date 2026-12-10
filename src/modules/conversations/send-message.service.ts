@@ -6,6 +6,7 @@
 // It deliberately knows nothing about HTTP/SSE. The route turns `events` into
 // an SSE response.
 
+import type { RetrievedContext } from "@/src/shared/types";
 import type { ChatMessage } from "../../ai/llm-provider.interface";
 import { getLLMProvider } from "../../ai/providers";
 import { messageRepo } from "../messages/message.repo";
@@ -18,7 +19,7 @@ import { getContextService } from "./get-context.service";
 
 export type SendMessageEvent =
   | { type: "token"; token: string }
-  | { type: "done"; messageId: string; retrievedContext: string };
+  | { type: "done"; messageId: string; retrievedContext: RetrievedContext[] };
 
 export async function sendMessageService(data: {
   message: string;
@@ -60,7 +61,8 @@ export async function sendMessageService(data: {
     role: "user",
   });
 
-  const context = await getContextService(message)
+  const context = await getContextService(message);
+  const hasContext = context.length > 0;
   const streamMessage = new StreamMessageUseCase(getLLMProvider());
 
   async function* events(): AsyncGenerator<SendMessageEvent> {
@@ -68,7 +70,7 @@ export async function sendMessageService(data: {
 
     for await (const token of streamMessage.execute({
       question: message,
-      context: JSON.stringify(context),
+      context: hasContext ? JSON.stringify(context) : undefined,
       history,
     })) {
       answer += token;
@@ -84,7 +86,7 @@ export async function sendMessageService(data: {
     yield {
       type: "done",
       messageId: assistantMessage.id,
-      retrievedContext: JSON.stringify(context),
+      retrievedContext: context,
     };
   }
 

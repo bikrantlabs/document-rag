@@ -138,25 +138,22 @@ export const chunkRepo = {
       [vec, vec, limit],
     );
 
-    const filtered = rows.filter(
-      (row: any) => row.similarity > MINIMUM_SIMILARITY_VALUE,
-    );
-
-    const chunks = rows.map((row: any) => {
-      return {
-        id: row.id,
-        documentId: row.document_id,
-        documentName: row.document_name,
-        charEnd: row.char_end,
-        charStart: row.char_start,
-        index: row.chunk_index,
-        score: row.similarity,
-        pageStart: row.page_start,
-        pageEnd: row.page_end,
-        text: row.content,
-        metadata: row.metadata,
-      } as ChunkSearchResult;
-    });
-    return chunks;
+    return rows
+      .filter((row: any) => row.similarity > MINIMUM_SIMILARITY_VALUE)
+      .map((row: any) => {
+        return {
+          id: row.id,
+          documentId: row.document_id,
+          documentName: row.document_name,
+          charEnd: row.char_end,
+          charStart: row.char_start,
+          index: row.chunk_index,
+          score: row.similarity,
+          pageStart: row.page_start,
+          pageEnd: row.page_end,
+          text: row.content,
+          metadata: row.metadata,
+        } as ChunkSearchResult;
+      });
   },
 };
