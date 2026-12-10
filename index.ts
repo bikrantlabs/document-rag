@@ -6,6 +6,7 @@ import { chunkRepo } from "./src/repository/chunk.repo";
 import { TOP_N } from "./src/constants";
 import { loadConfig } from "./src/config/config";
 import { reciprocalRankFusion } from "./src/utils/reciprocal-rank-fusion";
+import { getContextService } from "./src/modules/conversations/get-context.service";
 
 // Load and validate the config before the app connects to the DB, uploads
 // documents, or calls any AI endpoint. Missing configs are created automatically.
@@ -20,33 +21,13 @@ await connectDB();
 // Upload documents, chunk it, and save in db
 uploadAllDocuments();
 
-const query = "Explain Hooker's Principle.";
+const query = "What is Software Configuration Management? Why do we need Configuration Management? Explain different tasks in SCM Process.";
 const question = `Instruct: Given a question, retrieve relevant passages from documents that answer the question. Query: ${query}`;
-const questionEmbedding =
-  await getEmbeddingProvider().generateEmbedding(question);
 
-const [vectorResult, fullTextResult] = await Promise.all([
-  chunkRepo.vectorSearch(questionEmbedding, TOP_N),
-  chunkRepo.fullTextSearch(query, TOP_N),
-]);
-// console.log("Vector results:", vectorResult);
-const fused = reciprocalRankFusion([vectorResult, fullTextResult], {
-  limit: 3,
-});
+const data = await getContextService(query)
 
-console.log("Fused Results", fused);
+console.log("Fused Results", data);
 // console.log(topChunks);
-const context = JSON.stringify(
-  vectorResult.map((chunk) => ({
-    chunkId: chunk.id,
-    documentId: chunk.documentId,
-    pageStart: chunk.pageStart,
-    pageEnd: chunk.pageEnd,
-    content: chunk.text,
-  })),
-  null,
-  2,
-);
 // const answer = await getLLMProvider().generateAnswer({
 //   question: query,
 //   context,

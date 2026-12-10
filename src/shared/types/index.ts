@@ -22,3 +22,4 @@ export type RetrievedContext = {
   pageEnd: number | undefined;
   content: string;
 };
+
