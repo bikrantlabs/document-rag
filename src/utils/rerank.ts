@@ -4,7 +4,7 @@ import {
 } from "@huggingface/transformers";
 import type { RetrievedContext } from "../shared/types";
 
-const MODEL = "Xenova/ms-marco-TinyBERT-L-2-v2";
+const MODEL = "Xenova/ms-marco-MiniLM-L-6-v2";
 
 // Load once at startup, not on every request
 const tokenizer = await AutoTokenizer.from_pretrained(MODEL);

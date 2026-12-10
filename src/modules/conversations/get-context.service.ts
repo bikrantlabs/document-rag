@@ -8,8 +8,10 @@ import { rerank } from "@/src/utils/rerank";
 
 export async function getContextService(message: string): Promise<RetrievedContext[]> {
 
+  const question = `Instruct: Given a question, retrieve relevant passages from documents that answer the question. Query: ${message}`;
+
   const questionEmbedding =
-    await getEmbeddingProvider().generateEmbedding(message);
+    await getEmbeddingProvider().generateEmbedding(question);
 
   const [vectorResult, fullTextResult] = await Promise.all([
     chunkRepo.vectorSearch(questionEmbedding, TOP_N),
