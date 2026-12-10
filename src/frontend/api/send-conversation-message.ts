@@ -87,9 +87,7 @@ function parseSseEvent(raw: string): ConversationMessageEvent | null {
       return {
         type: "done",
         messageId: String(payload.messageId ?? ""),
-        retrievedContext: JSON.parse(
-          payload.retrievedContext,
-        ) as RetrievedContext[],
+        retrievedContext: (payload.retrievedContext ?? []) as RetrievedContext[],
       };
     default:
       return null;
