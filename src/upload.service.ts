@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import { FixedSizeChunker } from "./chunking/chunkers/fixed-size-chunker";
 import { getEmbeddingProvider } from "./ai/providers";
 import { ExtractText } from "./ingestion/extract-text";
@@ -45,48 +46,52 @@ export const uploadService = {
     logger.info(`Uploading document ${path}...`);
     const document = await uploadDocument(path, documentHash);
 
-    // Extract the text from the file.
-    logger.info(`Extracting text from ${document.name}...`);
-    const textExtractor = new ExtractText(
-      TextExtractorFactory.create(document.type),
-    );
-
-    const parsedDocument = await textExtractor.process(document);
-    if (!parsedDocument) {
-      logger.error(
-        `Empty or malformed document ${document.name}. Terminating Upload!`,
+    try {
+      // Extract the text from the file.
+      logger.info(`Extracting text from ${document.name}...`);
+      const textExtractor = new ExtractText(
+        TextExtractorFactory.create(document.type),
       );
-      return;
-    }
 
-    const chunker = new FixedSizeChunker();
-
-    logger.info(`Chunking document ${document.name} using ...` + chunker.name);
-    const chunks = chunker.chunk(parsedDocument);
-
-    // Convert all chunks to embeddings with bounded concurrency.
-    logger.info("Converting chunks to embeddings");
-    const chunkWithEmbeddings = await mapWithConcurrency(
-      chunks,
-      EMBEDDING_CONCURRENCY,
-      async (chunk) => {
-        const embedding = await getEmbeddingProvider().generateEmbedding(
-          chunk.text,
+      const parsedDocument = await textExtractor.process(document);
+      if (!parsedDocument) {
+        throw new Error(
+          `Empty or malformed document ${document.name}. Terminating Upload!`,
         );
-        return {
-          ...chunk,
-          embedding,
-        };
-      },
-    );
+      }
 
-    await withTransaction(async (client) => {
-      logger.info(`Inserting document ${document.name} in database`);
-      const doc = await documentRepo.create(document, client);
+      const chunker = new FixedSizeChunker();
 
-      logger.info("Inserting chunks in database");
-      await chunkRepo.createMany(chunkWithEmbeddings, doc.id, client);
-      logger.info("Transaction Successful!");
-    });
+      logger.info(`Chunking document ${document.name} using ...` + chunker.name);
+      const chunks = chunker.chunk(parsedDocument);
+
+      // Convert all chunks to embeddings with bounded concurrency.
+      logger.info("Converting chunks to embeddings");
+      const chunkWithEmbeddings = await mapWithConcurrency(
+        chunks,
+        EMBEDDING_CONCURRENCY,
+        async (chunk) => {
+          const embedding = await getEmbeddingProvider().generateEmbedding(
+            chunk.text,
+          );
+          return {
+            ...chunk,
+            embedding,
+          };
+        },
+      );
+
+      await withTransaction(async (client) => {
+        logger.info(`Inserting document ${document.name} in database`);
+        const doc = await documentRepo.create(document, client);
+
+        logger.info("Inserting chunks in database");
+        await chunkRepo.createMany(chunkWithEmbeddings, doc.id, client);
+        logger.info("Transaction Successful!");
+      });
+    } catch (error) {
+      await rm(document.destinationPath, { force: true }).catch(() => {});
+      throw error;
+    }
   },
 };
