@@ -1,21 +1,66 @@
 # document-rag
 
-A RAG project aimed in exploring Augmentation, Chunking, Embeddings, Searching and Vector Databases.
+A RAG project for exploring augmentation, chunking, embeddings, searching and vector databases. I'm testing it against my 8 PDF notes from a Software Engineering course.
 
-I am currently testing the RAG against my 8 PDF Notes from my Software Engineering Course.
+For now it indexes whatever is in the `documents` folder. Uploading custom documents and chatting against them is next.
 
-For now, I will embed the documents inside the `documents` folder. Later, we will have ability to upload any custom documents and chat against it.
+## What you need
+
+- [Bun](https://bun.sh)
+- Docker (for Postgres with pgvector)
+- An OpenAI-compatible chat endpoint and API key. Defaults to Groq with `openai/gpt-oss-120b`.
+- An OpenAI-compatible embeddings endpoint. It must return **1024-dimension** vectors, since the database column is `VECTOR(1024)`. Defaults to LM Studio serving `mlx-community/Qwen3-Embedding-0.6B-4bit-DWQ`.
+
+## Running locally
+
+```sh
+bun install
+```
+
+Copy the env file and fill in your keys:
+
+```sh
+cp .env.example .env.local
+```
+
+Start Postgres:
+
+```sh
+docker compose up -d
+```
+
+Run the migrations:
+
+```sh
+bun run db:push
+```
+
+Start the dev server on [http://localhost:3000](http://localhost:3000):
+
+```sh
+bun run dev
+```
+
+`DATABASE_URL` in `.env.example` already matches the Docker Compose setup, so for local development you only need to set `GROQ_API_KEY` (or your own chat provider key).
+
+To load documents, drop files into `documents/` and run:
+
+```sh
+bun index.ts
+```
+
+That uploads everything in `documents/`, skipping files whose hash is already in the database, and then runs a sample retrieval query.
 
 ## Configuration
 
-API settings live in `~/.document-rag/config.json`:
+The chat and embedding endpoints live in `~/.document-rag/config.json`:
 
 ```json
 {
   "OPENAI_API": {
-    "BASE_URL": "http://localhost:11234/v1",
+    "BASE_URL": "https://api.groq.com/openai/v1/",
     "API_KEY": "1234",
-    "MODEL_NAME": "lmstudio-community/Qwen3.5-4B-MLX-4bit"
+    "MODEL_NAME": "openai/gpt-oss-120b"
   },
   "embeddingModel": {
     "BASE_URL": "http://localhost:11234/v1",
@@ -25,43 +70,17 @@ API settings live in `~/.document-rag/config.json`:
 }
 ```
 
-Both sections are OpenAI-compatible endpoints. `OPENAI_API` is used for chat and `embeddingModel` for embeddings, so they can point at different servers. The app creates the file with defaults automatically when it is missing. A file that does not match the schema is kept as `config.json.invalid-<timestamp>` and replaced with defaults.
+Both sections are OpenAI-compatible endpoints, so they can point at different servers. `OPENAI_API` is used for chat (its API key comes from `GROQ_API_KEY` in `.env.local`) and `embeddingModel` for embeddings.
 
-`index.ts` loads and validates the config before doing any database or AI work:
+The file is created with these defaults on first run. If an existing file does not match the schema, it is kept as `config.json.invalid-<timestamp>` and replaced with the defaults.
 
-```ts
-import { loadConfig } from "./src/config/config";
+## Database scripts
 
-loadConfig();
-```
+| Command | What it does |
+| --- | --- |
+| `bun run db:push` | Apply pending migrations |
+| `bun run db:rollback` | Roll back the last batch |
+| `bun run db:status` | List applied migrations |
+| `bun run db:reset` | Recreate the Postgres volume and migrate from scratch |
 
-### Using the config
-
-Read values anywhere after that:
-
-```ts
-import { getConfig } from "./src/config/config";
-
-const chat = getConfig().OPENAI_API;
-const embedding = getConfig().embeddingModel;
-```
-
-Update values with `updateConfig()`. The patch is merged into each section, validated, and written to disk:
-
-```ts
-import { updateConfig } from "./src/config/config";
-
-updateConfig({
-  OPENAI_API: {
-    API_KEY: "new-key",
-  },
-});
-
-updateConfig({
-  embeddingModel: {
-    BASE_URL: "http://localhost:1234/v1",
-  },
-});
-```
-
-To add a new setting later, add it to `ConfigSchema` in `src/config/config.ts`. Loading, validation, serialization, and updates are handled there automatically.
+In production, set `NODE_ENV=production` and put your values in `.env`, then run `bun run start`.
