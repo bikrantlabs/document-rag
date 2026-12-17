@@ -1,19 +1,6 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createShader, playSweep, accentChain, ACCENTS } from "glimm";
-
-/* The built-in "prism" palette is only cyan→indigo→magenta, so a sweep
- * reads as blue/purple. Build a true full-spectrum rainbow instead. */
-const RAINBOW = accentChain([
-  ACCENTS.red,
-  ACCENTS.orange,
-  ACCENTS.yellow,
-  ACCENTS.green,
-  ACCENTS.cyan,
-  ACCENTS.blue,
-  ACCENTS.purple,
-]);
 
 /* ─────────────────────────────────────────────────────────
  * PROMPT BAR
@@ -282,8 +269,6 @@ export default function PromptBar({
   const [listening, setListening] = useState(false);
   const [auto, setAuto] = useState(demo);
   const [autoStep, setAutoStep] = useState(0);
-  const [expanded, setExpanded] = useState(false);
-  const wide = expanded || tall;
   const [rowBox, setRowBox] = useState<{ top: number; height: number } | null>(
     null,
   );
@@ -298,13 +283,9 @@ export default function PromptBar({
   const composerAnchorRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const measureRef = useRef<HTMLSpanElement>(null);
   const modelRef = useRef<HTMLButtonElement>(null);
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const modelRowRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const glimmRef = useRef<HTMLCanvasElement>(null);
-  const shaderRef = useRef<ReturnType<typeof createShader> | null>(null);
-  const sweepingRef = useRef(false);
 
   useEffect(() => {
     if (suggestedPrompt) {
@@ -367,75 +348,15 @@ export default function PromptBar({
       ),
     );
     setModelMenuBottom(anchorRect.bottom - triggerRect.top + 8);
-  }, [modelOpen, wide, model.name]);
+  }, [modelOpen, model.name]);
 
   useEffect(() => {
     if (!modelOpen) setModelHovered(null);
   }, [modelOpen]);
 
-  /* Build the shader with a pinned hue phase. createShader seeds its
-   * internal hueShift from Math.random(), which made the sweep a different
-   * colour on every reload — pin it so the rainbow is identical each time. */
-  const makeShader = () => {
-    const canvas = glimmRef.current;
-    if (!canvas) return null;
-    const random = Math.random;
-    Math.random = () => 0;
-    try {
-      return createShader({
-        canvas,
-        palette: RAINBOW,
-        direction: "ltr",
-        bandTight: 10,
-        swellAmount: 0.85,
-      });
-    } finally {
-      Math.random = random;
-    }
-  };
-
-  /* Glimm shader lives inside the composer, invisible at rest. Selecting
-   * the flagship model fires a one-shot rainbow sweep across the interior. */
-  useEffect(() => {
-    shaderRef.current = makeShader();
-    return () => {
-      shaderRef.current?.destroy();
-      shaderRef.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const celebrate = () => {
-    if (sweepingRef.current) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // Recreate the shader per sweep so uTime restarts at 0 — the hue phase
-    // (which drifts with time) is then identical on every trigger.
-    shaderRef.current?.destroy();
-    const shader = makeShader();
-    shaderRef.current = shader;
-    if (!shader) return;
-    sweepingRef.current = true;
-    const sweep = playSweep(shader, {
-      palette: RAINBOW,
-      direction: "ltr",
-      sweepMs: 570,
-      outroMs: 80,
-      peakAlpha: 1.3,
-      bandTight: 10,
-      brightness: 1.4,
-      swellAmount: 1,
-      waveSpeed: 1.8,
-      easing: "easeOutExpo",
-    });
-    sweep.done.finally(() => {
-      sweepingRef.current = false;
-    });
-  };
-
   const selectModel = (next: (typeof MODELS)[number]) => {
     setModel(next);
     setModelOpen(false);
-    if (next.key === "sprinkles-5") celebrate();
   };
 
   /* autoplay: apply the current step, then advance after its hold */
@@ -468,31 +389,18 @@ export default function PromptBar({
     return () => clearTimeout(t);
   }, [listening]);
 
-  /* Move wrapped text above the controls, then grow to a compact maximum. */
+  /* Grow the field with the draft, up to a comfortable scrolling cap. */
   useLayoutEffect(() => {
     const input = inputRef.current;
-    const controls = controlsRef.current;
-    const measure = measureRef.current;
-    const modelButton = modelRef.current;
-    if (!input || !controls || !measure || !modelButton) return;
+    if (!input) return;
 
-    const fixedControlsWidth = 28 * 3 + modelButton.offsetWidth;
-    const inlineGaps = 4 * 4;
-    const inlineInputWidth =
-      controls.clientWidth - fixedControlsWidth - inlineGaps;
-    const needsFullWidth =
-      draft.includes("\n") || measure.offsetWidth + 8 > inlineInputWidth;
-    if (needsFullWidth !== expanded) {
-      setExpanded(needsFullWidth);
-    }
-
-    const minHeight = 28;
-    const maxHeight = 100;
+    const minHeight = tall ? 88 : 56;
+    const maxHeight = 180;
     input.style.height = "0px";
     const contentHeight = input.scrollHeight;
     input.style.height = `${Math.min(Math.max(contentHeight, minHeight), maxHeight)}px`;
     input.style.overflowY = contentHeight > maxHeight ? "auto" : "hidden";
-  }, [draft, expanded]);
+  }, [draft, tall]);
 
   /* clicking anywhere outside the composer closes the open menus */
   useEffect(() => {
@@ -565,7 +473,7 @@ export default function PromptBar({
             {/* single gliding highlight — appears once a row is hovered */}
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-x-1 rounded-[6px] bg-hover"
+              className="pointer-events-none absolute inset-x-1.5 rounded-[7px] bg-[var(--hover)]"
               style={{
                 top: rowBox?.top ?? 0,
                 height: rowBox?.height ?? 0,
@@ -646,7 +554,7 @@ export default function PromptBar({
         {modelOpen && (
           <div
             onMouseLeave={() => setModelHovered(null)}
-            className="absolute z-10 w-44 rounded-[10px] bg-surface p-1 shadow-raised"
+            className="absolute z-10 w-52 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] p-1.5 shadow-[0_10px_28px_-16px_oklch(0.25_0.02_80_/_0.35)]"
             style={{
               left: modelMenuLeft,
               bottom: modelMenuBottom,
@@ -657,7 +565,7 @@ export default function PromptBar({
             {/* single gliding highlight — floats to the hovered / selected row */}
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-x-1 rounded-[6px] bg-hover"
+              className="pointer-events-none absolute inset-x-1.5 rounded-[7px] bg-[var(--hover)]"
               style={{
                 top: modelBox?.top ?? 0,
                 height: modelBox?.height ?? 0,
@@ -679,16 +587,16 @@ export default function PromptBar({
                   selectModel(m);
                   inputRef.current?.focus();
                 }}
-                className="relative z-10 flex h-7.5 w-full items-center gap-2 rounded-[6px] px-2 text-left"
+                className="relative z-10 flex h-8 w-full items-center gap-2 rounded-[7px] px-2 text-left"
               >
                 <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-ink">
                   {m.name}
                 </span>
-                <span className="shrink-0 text-[11px] text-ink-3">{m.tag}</span>
+                <span className="shrink-0 font-mono text-[10.5px] text-ink-3">{m.tag}</span>
                 <span
-                  className={`shrink-0 text-ink ${m.key === model.key ? "" : "invisible"}`}
+                  className={`shrink-0 text-[var(--accent-ink)] ${m.key === model.key ? "" : "invisible"}`}
                 >
-                  <Icon size={13} strokeWidth={2.5}>
+                  <Icon size={13} strokeWidth={2}>
                     <path d="M20 6L9 17l-5-5" />
                   </Icon>
                 </span>
@@ -699,43 +607,20 @@ export default function PromptBar({
 
         {/* ── composer ───────────────────────────────────── */}
         <div
-          className={`relative isolate flex flex-col overflow-hidden border border-line bg-surface shadow-card transition-[border-color,border-radius] duration-150 focus-within:border-line-strong ${
-            tall ? "gap-2.5 p-3.5" : "gap-1.5 p-1.5"
-          } ${
-            pill
-              ? attachments.length > 0 || wide
+          className={`composer-shell relative isolate flex flex-col overflow-hidden border border-line bg-surface ${
+            tall
+              ? "rounded-[22px]"
+              : pill
                 ? "rounded-[24px]"
-                : "rounded-full"
-              : tall
-                ? "rounded-[22px]"
-                : "rounded-[14px]"
+                : "rounded-[20px]"
           }`}
         >
-          {/* rainbow glimm sweep — plays across the interior on model change.
-            explicit w/h: a <canvas> is a replaced element and won't stretch
-            to inset-0 alone, which feeds back into the shader's ResizeObserver. */}
-          <canvas
-            ref={glimmRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-10 h-full w-full"
-            style={{ borderRadius: "inherit" }}
-          />
-          <span
-            ref={measureRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute invisible whitespace-pre text-[13px] leading-[18px]"
-          >
-            {draft}
-          </span>
-
           {attachments.length > 0 && (
-            <div
-              className={`flex flex-wrap gap-1.5 pt-0.5 ${pill ? "px-1" : "px-0.5"}`}
-            >
+            <div className="flex flex-wrap gap-1.5 px-3 pt-3">
               {attachments.map((file, i) => (
                 <span
                   key={`${file}-${i}`}
-                  className={`flex h-6.5 items-center gap-1.5 bg-field py-1 pr-1 pl-1.5 text-[11.5px] text-ink-2 shadow-hairline ${
+                  className={`flex h-7 items-center gap-1.5 bg-field py-1 pr-1 pl-2 text-[11.5px] text-ink-2 shadow-hairline ${
                     pill ? "rounded-full" : "rounded-chip"
                   }`}
                   style={{
@@ -770,13 +655,65 @@ export default function PromptBar({
             </div>
           )}
 
+          <textarea
+            ref={inputRef}
+            rows={1}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setDismissed(false);
+              setPlusOpen(false);
+            }}
+            disabled={disabled}
+            onKeyDown={(event) => {
+              if (menu && rows.length > 0) {
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  event.preventDefault();
+                  setEngaged(true);
+                  setActive(
+                    (current) =>
+                      (current +
+                        (event.key === "ArrowDown" ? 1 : rows.length - 1)) %
+                      rows.length,
+                  );
+                  return;
+                }
+                if (
+                  (event.key === "Enter" && !event.shiftKey) ||
+                  event.key === "Tab"
+                ) {
+                  event.preventDefault();
+                  const selected = rows[active];
+                  if (selected) pick(selected);
+                  return;
+                }
+              }
+              if (event.key === "Escape") {
+                setDismissed(true);
+                closeMenus();
+                return;
+              }
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing
+              ) {
+                event.preventDefault();
+                send();
+              }
+            }}
+            placeholder={
+              listening
+                ? "Listening…"
+                : (placeholder ?? "Ask your library a question…")
+            }
+            aria-label="Prompt"
+            className="max-h-[180px] min-h-[56px] w-full resize-none bg-transparent px-4 pt-3 pb-1 text-[15px] leading-6 text-ink outline-none [overflow-wrap:anywhere] placeholder:text-ink-3"
+          />
+
           <div
             ref={controlsRef}
-            className={`grid items-end gap-x-1 gap-y-1.5 ${
-              wide
-                ? "grid-cols-[28px_auto_minmax(0,1fr)_28px_28px]"
-                : "grid-cols-[28px_minmax(0,1fr)_auto_28px_28px]"
-            }`}
+            className="flex items-center gap-1 px-1.5 pt-0.5 pb-1.5"
           >
             <button
               type="button"
@@ -788,72 +725,14 @@ export default function PromptBar({
                 setPlusOpen((current) => !current);
                 inputRef.current?.focus();
               }}
-              className={`flex size-7 shrink-0 items-center justify-center justify-self-start text-ink-3 transition-[background-color,color,transform] duration-150 hover:bg-hover hover:text-ink active:scale-[0.94] ${
-                pill ? "rounded-full" : "rounded-[8px]"
-              } ${plusOpen ? "bg-hover text-ink" : ""} ${wide ? "col-start-1 row-start-2" : "col-start-1 row-start-1"}`}
+              className={`flex size-8 shrink-0 items-center justify-center text-ink-3 transition-[background-color,color,transform] duration-150 hover:bg-hover hover:text-ink active:scale-[0.94] ${
+                pill ? "rounded-full" : "rounded-[9px]"
+              } ${plusOpen ? "bg-hover text-ink" : ""}`}
             >
-              <Icon size={16} strokeWidth={2}>
+              <Icon size={17} strokeWidth={1.75}>
                 <path d="M12 5v14M5 12h14" />
               </Icon>
             </button>
-
-            <textarea
-              ref={inputRef}
-              rows={1}
-              value={draft}
-              onChange={(event) => {
-                setDraft(event.target.value);
-                setDismissed(false);
-                setPlusOpen(false);
-              }}
-              disabled={disabled}
-              onKeyDown={(event) => {
-                if (menu && rows.length > 0) {
-                  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                    event.preventDefault();
-                    setEngaged(true);
-                    setActive(
-                      (current) =>
-                        (current +
-                          (event.key === "ArrowDown" ? 1 : rows.length - 1)) %
-                        rows.length,
-                    );
-                    return;
-                  }
-                  if (
-                    (event.key === "Enter" && !event.shiftKey) ||
-                    event.key === "Tab"
-                  ) {
-                    event.preventDefault();
-                    const selected = rows[active];
-                    if (selected) pick(selected);
-                    return;
-                  }
-                }
-                if (event.key === "Escape") {
-                  setDismissed(true);
-                  closeMenus();
-                  return;
-                }
-                if (
-                  event.key === "Enter" &&
-                  !event.shiftKey &&
-                  !event.nativeEvent.isComposing
-                ) {
-                  event.preventDefault();
-                  send();
-                }
-              }}
-              placeholder={
-                listening ? "Listening…" : (placeholder ?? "Write a message…")
-              }
-              aria-label="Prompt"
-              className={`${tall ? "min-h-[68px] px-2 py-2 text-[14px] leading-5" : "min-h-7 px-1 py-[5px] text-[13px] leading-[18px]"} min-w-0 w-full resize-none bg-transparent text-ink outline-none [overflow-wrap:anywhere] placeholder:text-ink-3 ${
-                wide
-                  ? "col-span-full col-start-1 row-start-1"
-                  : "col-start-2 row-start-1"
-              }`}
-            />
 
             {/* model picker */}
             <button
@@ -866,17 +745,25 @@ export default function PromptBar({
                 setPlusOpen(false);
                 setModelOpen((current) => !current);
               }}
-              className={`flex h-7 shrink-0 items-center gap-1 px-1.5 text-[12px] font-medium text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink ${
-                pill ? "rounded-full" : "rounded-[8px]"
-              } ${wide ? "col-start-2 row-start-2 justify-self-start" : "col-start-3 row-start-1"}`}
+              className={`flex h-8 shrink-0 items-center gap-1.5 bg-[color-mix(in_srgb,var(--hover)_65%,var(--surface))] px-2.5 text-[12.5px] font-medium text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink ${
+                pill ? "rounded-full" : "rounded-[9px]"
+              } ${modelOpen ? "bg-hover text-ink" : ""}`}
             >
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-[var(--accent)]"
+              />
               {model.name}
-              <span className="text-ink-3">
-                <Icon size={11} strokeWidth={2.4}>
+              <span
+                className={`text-ink-3 transition-transform duration-150 ${modelOpen ? "rotate-180" : ""}`}
+              >
+                <Icon size={12} strokeWidth={2}>
                   <path d="M6 9l6 6 6-6" />
                 </Icon>
               </span>
             </button>
+
+            <span className="min-w-2 flex-1" aria-hidden="true" />
 
             {/* dictation */}
             <button
@@ -885,9 +772,9 @@ export default function PromptBar({
               aria-pressed={listening}
               disabled={disabled}
               onClick={() => setListening((current) => !current)}
-              className={`flex size-7 shrink-0 items-center justify-center transition-[background-color,color,transform] duration-150 active:scale-[0.94] ${
-                pill ? "rounded-full" : "rounded-[8px]"
-              } ${listening ? "bg-accent-tint text-accent-ink" : "text-ink-3 hover:bg-hover hover:text-ink"} ${wide ? "col-start-4 row-start-2" : "col-start-4 row-start-1"}`}
+              className={`flex size-8 shrink-0 items-center justify-center transition-[background-color,color,transform] duration-150 active:scale-[0.94] ${
+                pill ? "rounded-full" : "rounded-[9px]"
+              } ${listening ? "bg-accent-tint text-accent-ink" : "text-ink-3 hover:bg-hover hover:text-ink"}`}
             >
               {listening ? (
                 <span className="flex h-3.5 items-center gap-[2.5px]">
@@ -903,7 +790,7 @@ export default function PromptBar({
                   ))}
                 </span>
               ) : (
-                <Icon size={15} strokeWidth={2}>
+                <Icon size={17} strokeWidth={1.75}>
                   <g>
                     <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" />
                     <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
@@ -912,21 +799,21 @@ export default function PromptBar({
               )}
             </button>
 
-            {/* send — tactile square (round in the pill variant) */}
+            {/* send */}
             <button
               type="button"
               aria-label="Send"
               disabled={!canSend}
               onClick={send}
-              className={`flex size-7 shrink-0 items-center justify-center transition-[background-color,color,transform] duration-200 enabled:active:scale-[0.94] ${
-                pill ? "rounded-full" : "rounded-[8px]"
-              } ${wide ? "col-start-5 row-start-2" : "col-start-5 row-start-1"}`}
+              className={`flex size-9 shrink-0 items-center justify-center transition-[background-color,color,transform] duration-200 enabled:active:scale-[0.94] ${
+                pill ? "rounded-full" : "rounded-[11px]"
+              }`}
               style={{
-                background: canSend ? "var(--ink)" : "var(--line-strong)",
-                color: canSend ? "var(--surface)" : "var(--ink-2)",
+                background: canSend ? "var(--ink)" : "var(--hover-2)",
+                color: canSend ? "var(--surface)" : "var(--ink-3)",
               }}
             >
-              <Icon size={16} strokeWidth={2.4}>
+              <Icon size={18} strokeWidth={2}>
                 <path d="M12 19V5M5 12l7-7 7 7" />
               </Icon>
             </button>
