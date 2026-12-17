@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sendConversationMessage } from "../api/send-conversation-message";
-import type { RetrievedContext } from "@/src/shared/types";
+import type { Source } from "@/src/shared/types";
 
 type UseSendMessageOptions = {
   conversationId?: string | null;
   projectId?: string | null;
   onComplete: (
     conversationId: string | null,
-    retrievedContext: RetrievedContext[] | null,
+    retrievedSources: Source[] | null,
   ) => void | Promise<void>;
 };
 
@@ -18,6 +18,7 @@ export function useSendMessage({
 }: UseSendMessageOptions) {
   const [message, setMessage] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
+  const [sources, setSources] = useState<Source[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -26,6 +27,7 @@ export function useSendMessage({
     abortRef.current?.abort();
     setMessage(null);
     setAnswer("");
+    setSources([]);
     setError(null);
     setIsStreaming(false);
     return () => abortRef.current?.abort();
@@ -39,10 +41,12 @@ export function useSendMessage({
 
       setMessage(text);
       setAnswer("");
+      setSources([]);
       setError(null);
       setIsStreaming(true);
 
       let activeConversationId = conversationId;
+      let activeSources: Source[] = [];
 
       try {
         for await (const event of sendConversationMessage(text, {
@@ -50,14 +54,20 @@ export function useSendMessage({
           projectId,
           signal: controller.signal,
         })) {
-          console.log(event);
           if (event.type === "conversation") {
             activeConversationId = event.conversation.id;
+          } else if (event.type === "sources") {
+            activeSources = event.sources;
+            setSources(event.sources);
           } else if (event.type === "token") {
             setAnswer((current) => current + event.token);
           } else if (event.type === "done") {
-            const retrievedContext = event.retrievedContext;
-            await onComplete(activeConversationId, retrievedContext);
+            const retrievedSources =
+              event.retrievedSources.length > 0
+                ? event.retrievedSources
+                : activeSources;
+            setSources(retrievedSources);
+            await onComplete(activeConversationId, retrievedSources);
             setMessage(null);
             setIsStreaming(false);
             return;
@@ -79,5 +89,5 @@ export function useSendMessage({
     [conversationId, onComplete, projectId],
   );
 
-  return { message, answer, error, isStreaming, send };
+  return { message, answer, sources, error, isStreaming, send };
 }

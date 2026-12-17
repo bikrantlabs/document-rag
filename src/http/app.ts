@@ -1,10 +1,12 @@
 import { Hono } from "hono";
 import { conversationRoute } from "./routes/conversation.route";
-
 export const api = new Hono().basePath("/api");
 api.route("/", conversationRoute); // /api/conversations/*
 
-api.get("/users", (c) => c.json([{ id: 1, name: "Test user" }]));
+api.get("/users", (c) => {
+  const users = [{ id: 1, name: "Test user" }];
+  return c.json(users);
+});
 
 api.post("/documents", async (c) => {
   const body = await c.req.json();

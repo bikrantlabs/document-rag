@@ -1,13 +1,17 @@
 import { getEmbeddingProvider } from "@/src/ai/providers";
 import { TOP_N } from "@/src/constants";
+import { createLogger } from "@/src/lib/logger";
 import { chunkRepo } from "@/src/repository/chunk.repo";
 import type { RetrievedContext } from "@/src/shared/types";
 import { chunksToContext } from "@/src/utils/chunks-to-string";
 import { reciprocalRankFusion } from "@/src/utils/reciprocal-rank-fusion";
 import { rerank } from "@/src/utils/rerank";
+import { full } from "@huggingface/transformers";
 
-export async function getContextService(message: string): Promise<RetrievedContext[]> {
-
+const contextLogger = createLogger("context");
+export async function getContextService(
+  message: string,
+): Promise<RetrievedContext[]> {
   const question = `Instruct: Given a question, retrieve relevant passages from documents that answer the question. Query: ${message}`;
 
   const questionEmbedding =
@@ -21,9 +25,11 @@ export async function getContextService(message: string): Promise<RetrievedConte
   const candidates = reciprocalRankFusion([vectorResult, fullTextResult], {
     limit: 20,
   });
+  const context = chunksToContext(candidates).slice(0, 5);
 
-  const best = await rerank(message, chunksToContext(candidates))
+  const best = await rerank(message, chunksToContext(candidates));
 
-  return best;
+  contextLogger.info({ context }, "rrf-result");
+
+  return context;
 }
-

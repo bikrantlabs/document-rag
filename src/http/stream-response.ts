@@ -35,14 +35,16 @@ export async function streamMessageResponse(
     await safeWrite("conversation", JSON.stringify(conversation));
 
     for await (const event of events as AsyncGenerator<SendMessageEvent>) {
-      if (event.type === "token") {
+      if (event.type === "sources") {
+        await safeWrite("sources", JSON.stringify({ sources: event.sources }));
+      } else if (event.type === "token") {
         await safeWrite("token", JSON.stringify({ token: event.token }));
       } else {
         await safeWrite(
           "done",
           JSON.stringify({
             messageId: event.messageId,
-            retrievedContext: event.retrievedContext,
+            retrievedSources: event.retrievedSources,
           }),
         );
       }

@@ -1,15 +1,25 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { MessageSquareIcon, RotateCwIcon, SparklesIcon } from "lucide-react";
+import { RotateCwIcon } from "lucide-react";
 import { useMessages } from "@/frontend/hooks/use-messages";
 import { useSendMessage } from "@/frontend/hooks/use-send-message";
 import { DEFAULT_PAGE_SIZE } from "@/src/shared/types";
 import { Message, MessageContent } from "@/frontend/components/ui/message";
-import { Bubble, BubbleContent } from "@/frontend/components/ui/bubble";
 import { Markdown } from "@/frontend/components/ui/markdown";
 import { Button } from "@/frontend/components/ui/button";
-import { Skeleton } from "@/frontend/components/ui/skeleton";
+import {
+  AssistantMark,
+  StarterList,
+  ThinkingLine,
+  UserBubble,
+} from "@/frontend/components/conversation/message-parts";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -20,6 +30,7 @@ import {
   useMessageScroller,
 } from "@/frontend/components/ui/message-scroller";
 import PromptBar from "@/frontend/components/conversation/prompt-bar";
+import { SourcesList } from "@/frontend/components/conversation/source-citation";
 
 export function ChatPage() {
   const { conversationId = "" } = useParams<{ conversationId: string }>();
@@ -31,6 +42,7 @@ export function ChatPage() {
   const {
     message: pendingMessage,
     answer,
+    sources,
     error,
     isStreaming,
     send,
@@ -46,180 +58,189 @@ export function ChatPage() {
 
   return (
     <div className="relative flex min-h-0 w-full max-w-full flex-1 flex-col overflow-x-hidden bg-[var(--page)]">
-      <MessageScrollerProvider
-        key={conversationId}
-        autoScroll
-        defaultScrollPosition="end"
-      >
-        <ScrollToEndOnCompletion
-          isStreaming={isStreaming}
-          pendingMessage={pendingMessage}
-        />
-        <MessageScroller>
-          <MessageScrollerViewport>
-            <MessageScrollerContent className="relative mx-auto w-full max-w-3xl px-5 pt-10 pb-48">
-              <div className="mb-10 flex items-center gap-3 border-b border-[var(--line)] pb-5">
-                <div className="flex size-9 items-center justify-center rounded-xl bg-[var(--accent-tint)] text-[var(--accent-ink)]">
-                  <SparklesIcon className="size-[17px]" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold tracking-[-0.02em] text-[var(--ink)]">
-                    Document assistant
-                  </p>
-                  <p className="text-xs text-[var(--ink-3)]">
-                    Answers grounded in your library
-                  </p>
-                </div>
-              </div>
-              {isPending && (
-                <div className="flex flex-col gap-4">
-                  {Array.from({ length: 6 }).map((_, index) => (
-                    <Skeleton
-                      key={index}
-                      className={
-                        index % 2 === 1
-                          ? "ml-auto h-14 w-1/2 rounded-2xl"
-                          : "h-24 w-3/4 rounded-2xl"
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-
-              {isError && (
-                <div className="flex flex-1 flex-col items-center justify-center gap-3 py-16 text-sm">
-                  <p className="text-muted-foreground">
-                    Couldn&apos;t load messages.
-                  </p>
-                  <Button variant="outline" onClick={() => refetch()}>
-                    <RotateCwIcon />
-                    Retry
-                  </Button>
-                </div>
-              )}
-
-              {!isPending && !isError && data?.items.length === 0 && (
-                <div className="flex flex-1 flex-col items-center justify-center gap-3 py-24 text-center text-sm text-muted-foreground">
-                  <div className="flex size-12 items-center justify-center rounded-2xl bg-[var(--accent-tint)] text-[var(--accent-ink)]">
-                    <MessageSquareIcon className="size-5" />
+      <div className="relative z-0 flex min-h-0 flex-1 flex-col">
+        <MessageScrollerProvider
+          key={conversationId}
+          autoScroll
+          defaultScrollPosition="end"
+        >
+          <ScrollToEndOnCompletion
+            isStreaming={isStreaming}
+            pendingMessage={pendingMessage}
+          />
+          <MessageScroller>
+            <MessageScrollerViewport>
+              <MessageScrollerContent className="relative mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 pt-8 pb-52">
+                {isPending && (
+                  <div className="flex flex-col gap-8 pt-2">
+                    {Array.from({ length: 4 }).map((_, index) => (
+                      <div
+                        key={index}
+                        className={
+                          index % 2 === 1
+                            ? "relative ml-auto h-11 w-1/2 overflow-hidden rounded-[14px] rounded-br-[5px] bg-[var(--hover)]"
+                            : "relative h-24 w-3/4 overflow-hidden rounded-[10px] bg-[var(--hover)]"
+                        }
+                      >
+                        <div className="shimmer absolute inset-0" />
+                      </div>
+                    ))}
                   </div>
-                  <p className="font-medium text-[var(--ink)]">
-                    A fresh page, ready for your next question
-                  </p>
-                  <p className="max-w-sm text-[var(--ink-2)]">
-                    Ask a follow-up or explore another idea in your documents.
-                  </p>
-                </div>
-              )}
+                )}
 
-              {data?.items.map((message) => {
-                const isUser = message.role === "user";
-                return (
-                  <MessageScrollerItem
-                    key={message.id}
-                    messageId={message.id}
-                    scrollAnchor={isUser}
-                  >
-                    <Message align={isUser ? "end" : "start"}>
-                      <MessageContent>
-                        <Bubble
-                          align={isUser ? "end" : "start"}
-                          variant={isUser ? "muted" : "ghost"}
+                {isError && (
+                  <div className="flex flex-col items-start gap-3 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-5 py-4 text-[13.5px]">
+                    <p className="text-[var(--ink-2)]">
+                      Couldn&apos;t load messages
+                    </p>
+                    <Button variant="outline" size="sm" onClick={() => refetch()}>
+                      <RotateCwIcon className="size-3.5" strokeWidth={1.5} />
+                      Retry
+                    </Button>
+                  </div>
+                )}
+
+                {!isPending && !isError && data?.items.length === 0 && (
+                  <div className="flex flex-col gap-5 py-16">
+                    <div>
+                      <h2 className="font-display text-[30px] leading-[1.1] font-normal tracking-[-0.015em] text-[var(--ink)]">
+                        Start with a question
+                      </h2>
+                      <p className="mt-2 max-w-sm text-[14px] leading-6 text-[var(--ink-2)]">
+                        Ask a follow-up or open a new thread from your
+                        documents.
+                      </p>
+                    </div>
+                    <div className="max-w-xl">
+                      <StarterList onPick={(prompt) => void send(prompt)} />
+                    </div>
+                  </div>
+                )}
+
+                {data?.items.map((message, index) => {
+                  const isUser = message.role === "user";
+                  return (
+                    <MessageScrollerItem
+                      key={message.id}
+                      messageId={message.id}
+                      scrollAnchor={isUser}
+                    >
+                      <Message
+                        align={isUser ? "end" : "start"}
+                        className="rise-in"
+                        style={
+                          {
+                            "--rise-delay": `${Math.min(index, 6) * 36}ms`,
+                          } as CSSProperties
+                        }
+                      >
+                        {!isUser && <AssistantMark />}
+                        <MessageContent
+                          className={isUser ? "items-end" : "items-start"}
                         >
-                          <BubbleContent>
-                            {isUser ? (
+                          {isUser ? (
+                            <UserBubble>
                               <p className="whitespace-pre-wrap">
                                 {message.content}
                               </p>
-                            ) : (
-                              <Markdown>{message.content}</Markdown>
-                            )}
-                          </BubbleContent>
-                        </Bubble>
-                      </MessageContent>
-                    </Message>
-                  </MessageScrollerItem>
-                );
-              })}
+                            </UserBubble>
+                          ) : (
+                            <>
+                              <div className="answer-prose w-full min-w-0">
+                                <Markdown sources={message.sources}>
+                                  {message.content}
+                                </Markdown>
+                              </div>
+                              <SourcesList
+                                sources={message.sources}
+                                content={message.content}
+                              />
+                            </>
+                          )}
+                        </MessageContent>
+                      </Message>
+                    </MessageScrollerItem>
+                  );
+                })}
 
-              {pendingMessage !== null && (
-                <MessageScrollerItem
-                  key="pending-user-message"
-                  messageId="pending-user-message"
-                  scrollAnchor
-                >
-                  <Message align="end">
-                    <MessageContent>
-                      <Bubble align="end" variant="muted">
-                        <BubbleContent>
+                {pendingMessage !== null && (
+                  <MessageScrollerItem
+                    key="pending-user-message"
+                    messageId="pending-user-message"
+                    scrollAnchor
+                  >
+                    <Message align="end" className="rise-in">
+                      <MessageContent className="items-end">
+                        <UserBubble>
                           <p className="whitespace-pre-wrap">
                             {pendingMessage}
                           </p>
-                        </BubbleContent>
-                      </Bubble>
-                    </MessageContent>
-                  </Message>
-                </MessageScrollerItem>
-              )}
+                        </UserBubble>
+                      </MessageContent>
+                    </Message>
+                  </MessageScrollerItem>
+                )}
 
-              {pendingMessage !== null && (isStreaming || answer) && (
-                <MessageScrollerItem
-                  key="pending-assistant-message"
-                  messageId="pending-assistant-message"
-                >
-                  <Message align="start">
-                    <MessageContent>
-                      <Bubble align="start" variant="ghost">
-                        <BubbleContent>
-                          {answer ? (
-                            <Markdown>{answer}</Markdown>
-                          ) : (
-                            <p className="animate-pulse text-muted-foreground">
-                              Thinking…
-                            </p>
-                          )}
-                        </BubbleContent>
-                      </Bubble>
-                    </MessageContent>
-                  </Message>
-                </MessageScrollerItem>
-              )}
+                {pendingMessage !== null && (isStreaming || answer) && (
+                  <MessageScrollerItem
+                    key="pending-assistant-message"
+                    messageId="pending-assistant-message"
+                  >
+                    <Message align="start" className="rise-in">
+                      <AssistantMark />
+                      <MessageContent className="items-start">
+                        {answer ? (
+                          <div className="answer-prose w-full min-w-0">
+                            <Markdown sources={sources}>{answer}</Markdown>
+                          </div>
+                        ) : (
+                          <ThinkingLine />
+                        )}
+                        <SourcesList sources={sources} content={answer} />
+                      </MessageContent>
+                    </Message>
+                  </MessageScrollerItem>
+                )}
 
-              {error && (
-                <div className="flex flex-col items-center gap-3 text-sm">
-                  <p className="text-muted-foreground">{error}</p>
-                  <Button variant="outline" onClick={retry}>
-                    <RotateCwIcon />
-                    Retry
+                {error && (
+                  <div className="flex flex-col items-start gap-3 rounded-[12px] border border-[color-mix(in_srgb,var(--red)_22%,var(--line))] bg-[var(--red-tint)] px-5 py-4 text-[13.5px]">
+                    <p className="text-[var(--ink)]">{error}</p>
+                    <Button variant="outline" size="sm" onClick={retry}>
+                      <RotateCwIcon className="size-3.5" strokeWidth={1.5} />
+                      Retry
+                    </Button>
+                  </div>
+                )}
+
+                {data?.hasMore && (
+                  <Button
+                    variant="ghost"
+                    className="mx-auto text-[var(--ink-3)]"
+                    disabled={isFetching}
+                    onClick={() =>
+                      setLimit((current) => current + DEFAULT_PAGE_SIZE)
+                    }
+                  >
+                    Load more messages
                   </Button>
-                </div>
-              )}
+                )}
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+            <MessageScrollerButton className="data-[direction=end]:bottom-36" />
+          </MessageScroller>
+        </MessageScrollerProvider>
+      </div>
 
-              {data?.hasMore && (
-                <Button
-                  variant="ghost"
-                  className="mx-auto"
-                  disabled={isFetching}
-                  onClick={() =>
-                    setLimit((current) => current + DEFAULT_PAGE_SIZE)
-                  }
-                >
-                  Load more messages
-                </Button>
-              )}
-            </MessageScrollerContent>
-          </MessageScrollerViewport>
-          <MessageScrollerButton className="data-[direction=end]:bottom-36" />
-        </MessageScroller>
-      </MessageScrollerProvider>
-
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-[var(--page)] px-4 pt-3 pb-4">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[var(--page)] via-[var(--page)] to-transparent px-4 pt-12 pb-4">
         <div className="pointer-events-auto mx-auto w-full max-w-3xl">
           <PromptBar
             demo={false}
             onSend={(text) => void send(text)}
             disabled={isStreaming}
           />
+          <p className="mt-2 hidden text-center text-[11px] text-[var(--ink-3)] sm:block">
+            Enter to send · Shift + Enter for a new line
+          </p>
         </div>
       </div>
     </div>

@@ -23,3 +23,6 @@ export type RetrievedContext = {
   content: string;
 };
 
+export type Source = RetrievedContext & {
+  ref: string;
+};
