@@ -6,7 +6,7 @@
 // It deliberately knows nothing about HTTP/SSE. The route turns `events` into
 // an SSE response.
 
-import type { RetrievedContext } from "@/src/shared/types";
+import type { Source } from "@/src/shared/types";
 import type { ChatMessage } from "../../ai/llm-provider.interface";
 import { getLLMProvider } from "../../ai/providers";
 import { messageRepo } from "../messages/message.repo";
@@ -18,8 +18,9 @@ import { StreamMessageUseCase } from "./usecases/stream-message.usecase";
 import { getContextService } from "./get-context.service";
 
 export type SendMessageEvent =
+  | { type: "sources"; sources: Source[] }
   | { type: "token"; token: string }
-  | { type: "done"; messageId: string; retrievedContext: RetrievedContext[] };
+  | { type: "done"; messageId: string; retrievedSources: Source[] };
 
 export async function sendMessageService(data: {
   message: string;
@@ -34,9 +35,9 @@ export async function sendMessageService(data: {
   const conversation = conversationId
     ? await conversationRepo.findById(conversationId)
     : await createConversationUseCase({
-      title: await getLLMProvider().generateConversationTitle(message),
-      projectId,
-    });
+        title: await getLLMProvider().generateConversationTitle(message),
+        projectId,
+      });
 
   if (!conversation) {
     throw new Error("Conversation not found");
@@ -47,11 +48,11 @@ export async function sendMessageService(data: {
   // not include the message we are about to answer.
   const history: ChatMessage[] = conversationId
     ? (await messageRepo.findByConversationId(conversationIdValue)).map(
-      (m) => ({
-        role: m.role,
-        content: m.content,
-      }),
-    )
+        (m) => ({
+          role: m.role,
+          content: m.content,
+        }),
+      )
     : [];
 
   // First save user message
@@ -65,12 +66,23 @@ export async function sendMessageService(data: {
   const hasContext = context.length > 0;
   const streamMessage = new StreamMessageUseCase(getLLMProvider());
 
+  const sources: Source[] = context.map((ctx, i) => ({
+    ...ctx,
+    ref: `S${i + 1}`,
+  }));
+
+  console.log("Passing sources: ", sources);
+
   async function* events(): AsyncGenerator<SendMessageEvent> {
+    // Send sources before the first token so the client can turn [S1] refs
+    // into clickable citations while the answer is still streaming.
+    yield { type: "sources", sources };
+
     let answer = "";
 
     for await (const token of streamMessage.execute({
       question: message,
-      context: hasContext ? JSON.stringify(context) : undefined,
+      context: hasContext ? JSON.stringify(sources) : undefined,
       history,
     })) {
       answer += token;
@@ -81,12 +93,13 @@ export async function sendMessageService(data: {
       content: answer,
       conversationId: conversationIdValue,
       role: "assistant",
+      sources,
     });
 
     yield {
       type: "done",
       messageId: assistantMessage.id,
-      retrievedContext: context,
+      retrievedSources: sources,
     };
   }
 

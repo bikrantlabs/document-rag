@@ -1,21 +1,28 @@
 import pino from "pino";
+const isProd = process.env.NODE_ENV === "production";
 
 export const logger = pino({
-  level: process.env.NODE_ENV === "production" ? "info" : "debug",
-  // In production ship JSON to your log aggregator (Datadog, Loki, etc.)
-  // In dev, pretty-print for readability
-  transport:
-    process.env.NODE_ENV !== "production"
-      ? {
-          target: "pino-pretty",
-          options: {
-            colorize: true,
-            translateTime: "SYS:standard",
-            ignore: "pid,hostname",
+  level: isProd ? "info" : "debug",
+  transport: isProd
+    ? undefined // JSON to stdout
+    : {
+        targets: [
+          {
+            target: "pino-pretty",
+            level: "info", // console stays readable
+            options: {
+              colorize: true,
+              translateTime: "SYS:standard",
+              ignore: "pid,hostname",
+            },
           },
-        }
-      : undefined,
-  // Redact sensitive fields from logs — never log passwords or tokens
+          {
+            target: "pino/file",
+            level: "debug", // file gets everything
+            options: { destination: "./logs/rag.log", mkdir: true },
+          },
+        ],
+      },
   redact: {
     paths: [
       "*.password",
