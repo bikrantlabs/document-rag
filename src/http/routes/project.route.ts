@@ -7,6 +7,7 @@ import {
   updateProjectSchema,
 } from "../schema/project";
 import { createProjectUseCase } from "@/src/modules/projects/usecases/create-project.usecase";
+import { deleteProjectUseCase } from "@/src/modules/projects/usecases/delete-project.usecase";
 import { getProjectUseCase } from "@/src/modules/projects/usecases/get-project.usecase";
 import { getProjectsUseCase } from "@/src/modules/projects/usecases/get-projects.usecase";
 import { updateProjectUseCase } from "@/src/modules/projects/usecases/update-project.usecase";
@@ -75,6 +76,23 @@ projectRoute.patch(
       }
       if (error instanceof ProjectNameConflictError) {
         return c.json({ error: error.message }, 409);
+      }
+      throw error;
+    }
+  },
+);
+
+projectRoute.delete(
+  "/:projectId",
+  zValidator("param", projectIdParamSchema),
+  async (c) => {
+    const { projectId } = c.req.valid("param");
+    try {
+      await deleteProjectUseCase(projectId);
+      return c.body(null, 204);
+    } catch (error) {
+      if (error instanceof ProjectNotFoundError) {
+        return c.json({ error: error.message }, 404);
       }
       throw error;
     }
