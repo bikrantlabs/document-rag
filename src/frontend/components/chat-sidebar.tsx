@@ -388,14 +388,6 @@ export function ChatSidebar({
                           {project.name}
                         </span>
                       </SidebarMenuButton>
-                      <Link
-                        to={`/projects/${project.id}/new`}
-                        aria-label={`New chat in ${project.name}`}
-                        title="New chat in project"
-                        className="absolute right-8 z-10 flex size-6 items-center justify-center rounded-[6px] text-[var(--ink-3)] opacity-70 transition-[background-color,color,opacity] hover:bg-[var(--hover-2)] hover:text-[var(--ink)] focus-visible:opacity-100 group-hover/project:opacity-100 group-focus-within/project:opacity-100 group-data-[collapsible=icon]:hidden"
-                      >
-                        <PlusIcon className="size-3.5" strokeWidth={1.75} />
-                      </Link>
                       <DropdownMenu>
                         <DropdownMenuTrigger
                           aria-label={`Project actions for ${project.name}`}

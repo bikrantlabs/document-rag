@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type DragEvent,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -53,18 +54,19 @@ function DocumentCard({
   onDelete: () => void;
 }) {
   return (
-    <article className="rise-in group/document relative flex aspect-square min-w-0 flex-col rounded-[12px] border border-[var(--line)] bg-[var(--surface)] p-3 transition-[border-color,box-shadow] duration-150 hover:border-[var(--line-strong)] hover:shadow-[0_8px_22px_-18px_oklch(0.25_0.02_80_/_0.35)]">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--inset)] text-[var(--ink-3)]">
-          <FileTextIcon className="size-4" strokeWidth={1.5} />
-        </div>
-        <button
+    <article className="group/document relative flex min-w-0 items-center gap-3 border-b border-[var(--line-soft)] px-4 py-3 last:border-b-0 transition-colors hover:bg-[var(--hover)]">
+      <FileTextIcon className="size-4 shrink-0 text-[var(--ink-3)]" strokeWidth={1.5} />
+      <div className="flex min-w-0 flex-1 items-center gap-2 pr-10">
+        <span className="truncate text-[13.5px] text-[var(--ink-2)]" title={document.displayName}>{document.displayName}</span>
+        <span className="shrink-0 rounded-[5px] bg-[var(--inset)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--ink-3)]">{document.mimeType || fileTypeLabel(document.displayName)}</span>
+      </div>
+      <button
           type="button"
           aria-label={`Delete ${document.displayName}`}
           title="Delete document"
           disabled={isDeleting}
           onClick={onDelete}
-          className="-mt-1 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--ink-3)] transition-colors hover:bg-[var(--red-tint)] hover:text-[var(--red)] focus-visible:ring-2 focus-visible:ring-[var(--red)]/30 focus-visible:outline-none disabled:opacity-50"
+          className="absolute right-2 flex size-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--ink-3)] transition-colors hover:bg-[var(--red-tint)] hover:text-[var(--red)] focus-visible:ring-2 focus-visible:ring-[var(--red)]/30 focus-visible:outline-none disabled:opacity-50"
         >
           {isDeleting ? (
             <LoaderCircleIcon
@@ -75,22 +77,6 @@ function DocumentCard({
             <Trash2Icon className="size-3.5" strokeWidth={1.5} />
           )}
         </button>
-      </div>
-
-      <p
-        className="mt-3 line-clamp-3 min-h-0 text-[12.5px] leading-[1.35] font-medium break-words text-[var(--ink)]"
-        title={document.displayName}
-      >
-        {document.displayName}
-      </p>
-
-      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
-        {document.mimeType && (
-          <span className="rounded-[5px] bg-[var(--inset)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--ink-3)]">
-            {document.mimeType}
-          </span>
-        )}
-      </div>
     </article>
   );
 }
@@ -101,41 +87,10 @@ function PendingUploadCard({
   upload: PendingUpload;
 }) {
   return (
-    <article
-      aria-busy="true"
-      className="rise-in relative flex aspect-square min-w-0 flex-col rounded-[12px] border border-dashed border-[var(--line-strong)] bg-[var(--surface)] p-3"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--inset)] text-[var(--ink-3)]">
-          <LoaderCircleIcon
-            className="size-4 animate-spin"
-            strokeWidth={1.75}
-          />
-        </div>
-      </div>
-
-      <p
-        className="mt-3 line-clamp-3 min-h-0 text-[12.5px] leading-[1.35] font-medium break-words text-[var(--ink)]"
-        title={upload.fileName}
-      >
-        {upload.fileName}
-      </p>
-
-      <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-        <div
-          role="status"
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px] font-medium text-[var(--ink-3)]"
-        >
-          <LoaderCircleIcon
-            className="size-3.5 shrink-0 animate-spin"
-            strokeWidth={1.75}
-          />
-          Uploading…
-        </div>
-        <span className="shrink-0 rounded-[5px] bg-[var(--inset)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--ink-3)]">
-          {upload.mimeType}
-        </span>
-      </div>
+    <article aria-busy="true" className="flex min-w-0 items-center gap-3 border-b border-[var(--line-soft)] px-4 py-3 last:border-b-0">
+      <LoaderCircleIcon className="size-4 shrink-0 animate-spin text-[var(--ink-3)]" strokeWidth={1.75} />
+      <span className="min-w-0 flex-1 truncate text-[13.5px] text-[var(--ink-2)]" title={upload.fileName}>{upload.fileName}</span>
+      <span role="status" className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-[var(--ink-3)]">Uploading · {upload.mimeType}</span>
     </article>
   );
 }
@@ -157,6 +112,7 @@ export function DocumentSection({
   );
   const [documentToDelete, setDocumentToDelete] =
     useState<DocumentSummary | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const scopeKey =
     "projectId" in scope
@@ -204,7 +160,10 @@ export function DocumentSection({
     event.target.value = "";
     if (files.length === 0) return;
 
-    const pending = files.map((file) => ({
+    const accepted = files.filter((file) => /\.(pdf|txt)$/i.test(file.name));
+    if (accepted.length !== files.length) toast.error("Only PDF and TXT files can be uploaded.");
+
+    const pending = accepted.map((file) => ({
       id: crypto.randomUUID(),
       fileName: file.name,
       mimeType: fileTypeLabel(file.name),
@@ -214,10 +173,22 @@ export function DocumentSection({
 
     // Start each upload without waiting, so selecting more files or using the
     // rest of the page stays responsive while large files are processed.
-    files.forEach((file, index) => {
+    accepted.forEach((file, index) => {
       const entry = pending[index];
       if (entry) void uploadPending(entry, file);
     });
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDragging(false);
+    const files = Array.from(event.dataTransfer.files);
+    if (!files.length) return;
+    const accepted = files.filter((file) => /\.(pdf|txt)$/i.test(file.name));
+    if (accepted.length !== files.length) toast.error("Only PDF and TXT files can be uploaded.");
+    const pending = accepted.map((file) => ({ id: crypto.randomUUID(), fileName: file.name, mimeType: fileTypeLabel(file.name) }));
+    setPendingUploads((current) => [...current, ...pending]);
+    accepted.forEach((file, index) => { const entry = pending[index]; if (entry) void uploadPending(entry, file); });
   };
 
   const handleDeleteDocument = async () => {
@@ -258,7 +229,7 @@ export function DocumentSection({
   ));
 
   return (
-    <section>
+    <section onDragEnter={(event) => { event.preventDefault(); setIsDragging(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragging(false); }} onDrop={handleDrop}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <h2 className="text-[13px] font-medium text-[var(--ink-2)]">
@@ -270,7 +241,7 @@ export function DocumentSection({
             </p>
           )}
         </div>
-        <div>
+        <div className="hidden">
           <input
             ref={inputRef}
             type="file"
@@ -280,15 +251,6 @@ export function DocumentSection({
             className="hidden"
             aria-label="Upload documents"
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => inputRef.current?.click()}
-          >
-            <UploadIcon className="size-3.5" strokeWidth={1.75} />
-            Upload documents
-          </Button>
         </div>
       </div>
 
@@ -305,28 +267,41 @@ export function DocumentSection({
           )}
         </div>
       ) : isLoading ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="overflow-hidden rounded-[14px] border border-[var(--line)] bg-[var(--surface)]">
           {pendingCards}
           {Array.from({ length: 4 }).map((_, index) => (
             <div
               key={index}
-              className="shimmer aspect-square rounded-[12px] border border-[var(--line)] bg-[var(--hover)]"
+              className="shimmer h-11 border-b border-[var(--line-soft)] bg-[var(--hover)]"
             />
           ))}
         </div>
-      ) : documents.length === 0 && pendingUploads.length === 0 ? (
-        <div className="rounded-[14px] border border-dashed border-[var(--line)] bg-[var(--surface)] px-5 py-10 text-center">
-          <p className="text-[13.5px] text-[var(--ink-2)]">
-            No documents yet.
-          </p>
-          <p className="mt-1 text-[12.5px] text-[var(--ink-3)]">
-            Upload PDF or TXT files to use them as context.
-          </p>
-        </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {pendingCards}
-          {documentCards}
+        <div className={`rounded-[16px] border border-dashed p-2 transition-colors ${isDragging ? "border-[var(--accent)] bg-[var(--hover)] ring-2 ring-[var(--accent)]/15" : "border-[var(--line-strong)] bg-[var(--surface)]"}`}>
+          {documents.length === 0 && pendingUploads.length === 0 ? (
+            <button type="button" onClick={() => inputRef.current?.click()} className="group flex min-h-44 w-full flex-col items-center justify-center rounded-[11px] px-5 py-7 text-center transition-colors hover:bg-[var(--hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40">
+              <svg aria-hidden="true" viewBox="0 0 92 76" className="mb-4 h-[76px] w-[92px] transition-transform group-hover:-translate-y-0.5">
+                <rect x="11" y="12" width="52" height="54" rx="10" fill="var(--inset)" stroke="var(--line-strong)" />
+                <path d="M23 28h26M23 36h20M23 44h16" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" opacity=".7" />
+                <path d="M48 7h25a9 9 0 0 1 9 9v34a9 9 0 0 1-9 9H48a9 9 0 0 1-9-9V16a9 9 0 0 1 9-9Z" fill="var(--surface)" stroke="var(--line-strong)" />
+                <path d="M50 25h21M50 33h17" stroke="var(--ink-3)" strokeWidth="2" strokeLinecap="round" opacity=".7" />
+                <circle cx="71" cy="57" r="12" fill="var(--accent)" stroke="var(--surface)" strokeWidth="3" />
+                <path d="M71 51v12M65 57h12" stroke="white" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              <span className="text-[14px] font-medium text-[var(--ink)]">Drop files to add project knowledge</span>
+              <span className="mt-1 text-[12.5px] text-[var(--ink-3)]">or <span className="text-[var(--accent-ink)] underline underline-offset-2">browse files</span> · PDF and TXT, multiple files supported</span>
+            </button>
+          ) : (
+            <>
+              <div className="overflow-hidden rounded-[12px] border border-[var(--line)] bg-[var(--surface)]">
+                {pendingCards}
+                {documentCards}
+              </div>
+              <button type="button" onClick={() => inputRef.current?.click()} className="mt-2 flex min-h-14 w-full items-center justify-center gap-2 rounded-[11px] px-4 text-[12.5px] text-[var(--ink-3)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40">
+                <UploadIcon className="size-4" strokeWidth={1.6} />Drop more files here or <span className="text-[var(--accent-ink)] underline underline-offset-2">browse</span>
+              </button>
+            </>
+          )}
         </div>
       )}
 
