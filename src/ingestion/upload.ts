@@ -1,12 +1,8 @@
 import { basename, extname, join } from "node:path";
 import { mkdir } from "node:fs/promises";
 import type { Document } from "./types";
-import { getDocumentTypeFromExtension } from "./get-document-type";
+import { getSupportedDocumentTypeFromExtension } from "./get-document-type";
 import { DOCUMENT_PATH } from "../config/paths";
-import { documentRepo } from "../repository/document.repo";
-import { hashFile } from "../utils/hash-file";
-
-const ALLOWED_EXTENSIONS = new Set([".pdf", ".txt"]);
 
 // Accept the document and save it in our storage.
 export async function uploadDocument(
@@ -15,13 +11,13 @@ export async function uploadDocument(
 ): Promise<Document> {
   const extension = extname(sourcePath).toLowerCase();
 
-  if (!ALLOWED_EXTENSIONS.has(extension)) {
+  const documentType = getSupportedDocumentTypeFromExtension(extension);
+
+  if (!documentType) {
     throw new Error(
-      `Unsupported file type "${extension}". Only .pdf and .txt are allowed.`,
+      `Unsupported file type "${extension}". Only supported document types are allowed.`,
     );
   }
-
-  const documentType = getDocumentTypeFromExtension(extension);
 
   const source = Bun.file(sourcePath);
 
