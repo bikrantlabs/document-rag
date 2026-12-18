@@ -22,6 +22,22 @@ export type SendMessageEvent =
   | { type: "token"; token: string }
   | { type: "done"; messageId: string; retrievedSources: Source[] };
 
+export async function ensureConversationTitle(
+  conversation: Conversation,
+  message: string,
+  generateTitle: (message: string) => Promise<string>,
+  updateTitle: (
+    id: string,
+    title: string,
+  ) => Promise<Conversation | null>,
+): Promise<Conversation> {
+  if (conversation.title !== null) return conversation;
+
+  const title = await generateTitle(message);
+  const updated = await updateTitle(conversation.id, title);
+  return updated ?? { ...conversation, title };
+}
+
 export async function sendMessageService(data: {
   message: string;
   conversationId?: string;
@@ -32,7 +48,7 @@ export async function sendMessageService(data: {
 }> {
   const { message, conversationId, projectId = null } = data;
 
-  const conversation = conversationId
+  let conversation = conversationId
     ? await conversationRepo.findById(conversationId)
     : await createConversationUseCase({
         title: await getLLMProvider().generateConversationTitle(message),
@@ -41,6 +57,14 @@ export async function sendMessageService(data: {
 
   if (!conversation) {
     throw new Error("Conversation not found");
+  }
+  if (conversation.title === null) {
+    conversation = await ensureConversationTitle(
+      conversation,
+      message,
+      (input) => getLLMProvider().generateConversationTitle(input),
+      (id, title) => conversationRepo.updateTitle(id, title),
+    );
   }
   const conversationIdValue = conversation.id;
 
