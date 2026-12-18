@@ -11,6 +11,8 @@ import { paginationQuerySchema } from "../schema/pagination";
 import { streamMessageResponse } from "../stream-response";
 import { createConversationUseCase } from "@/src/modules/conversations/usecases/create-conversation.usecase";
 import { getConversationsUseCase } from "@/src/modules/conversations/usecases/get-conversations.usecase";
+import { ConversationNotFoundError } from "@/src/modules/conversations/types";
+import { deleteConversationUseCase } from "@/src/modules/conversations/usecases/delete-conversation.usecase";
 import { getMessagesUseCase } from "@/src/modules/messages/usecases/get-messages.usecase";
 
 const conversationRoute = new Hono().basePath("/conversations");
@@ -60,6 +62,24 @@ conversationRoute.post(
   async (c) => {
     const { message, projectId } = c.req.valid("json");
     return streamMessageResponse(c, { message, projectId });
+  },
+);
+
+// Delete a conversation and clean up unreferenced documents
+conversationRoute.delete(
+  "/:conversationId",
+  zValidator("param", conversationIdParamSchema),
+  async (c) => {
+    const { conversationId } = c.req.valid("param");
+    try {
+      await deleteConversationUseCase(conversationId);
+      return c.body(null, 204);
+    } catch (error) {
+      if (error instanceof ConversationNotFoundError) {
+        return c.json({ error: error.message }, 404);
+      }
+      throw error;
+    }
   },
 );
 

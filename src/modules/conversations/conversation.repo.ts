@@ -1,4 +1,4 @@
-import { getDb } from "../../lib/db";
+import { getDb, type Trx } from "../../lib/db";
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
@@ -86,5 +86,18 @@ export const conversationRepo = {
       .update({ title, updated_at: getDb().fn.now() })
       .returning("*");
     return res ? toConversation(res as ConversationRow) : null;
+  },
+  findDocumentIdsForDeletion: async (
+    conversationId: string,
+    trx: Trx,
+  ): Promise<string[]> => {
+    const rows = await trx("conversation_documents")
+      .select("document_id")
+      .where({ conversation_id: conversationId });
+    return rows.map((row: { document_id: string }) => row.document_id);
+  },
+  delete: async (id: string, trx: Trx): Promise<boolean> => {
+    const count = await trx("conversations").where({ id }).delete();
+    return count > 0;
   },
 };
