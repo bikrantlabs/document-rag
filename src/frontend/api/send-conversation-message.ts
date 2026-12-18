@@ -27,7 +27,7 @@ export async function* sendConversationMessage(
 ): AsyncGenerator<ConversationMessageEvent> {
   const url = conversationId
     ? `/api/conversations/${encodeURIComponent(conversationId)}/messages`
-    : "/api/conversations";
+    : "/api/conversations/start";
   const body = conversationId ? { message } : { message, projectId };
 
   const res = await fetch(url, {

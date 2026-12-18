@@ -2,12 +2,14 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import {
   conversationIdParamSchema,
+  createConversationSchema,
   listConversationsQuerySchema,
   newConversationSchema,
   sendMessageSchema,
 } from "../schema/conversation";
 import { paginationQuerySchema } from "../schema/pagination";
 import { streamMessageResponse } from "../stream-response";
+import { createConversationUseCase } from "@/src/modules/conversations/usecases/create-conversation.usecase";
 import { getConversationsUseCase } from "@/src/modules/conversations/usecases/get-conversations.usecase";
 import { getMessagesUseCase } from "@/src/modules/messages/usecases/get-messages.usecase";
 
@@ -18,8 +20,8 @@ conversationRoute.get(
   "/",
   zValidator("query", listConversationsQuerySchema),
   async (c) => {
-    const { limit, offset } = c.req.valid("query");
-    const result = await getConversationsUseCase({ limit, offset });
+    const { limit, offset, projectId } = c.req.valid("query");
+    const result = await getConversationsUseCase({ limit, offset, projectId });
     return c.json(result);
   },
 );
@@ -37,9 +39,23 @@ conversationRoute.get(
   },
 );
 
-// New conversation for first message
+// Create a draft conversation without sending a message yet
 conversationRoute.post(
   "/",
+  zValidator("json", createConversationSchema),
+  async (c) => {
+    const data = c.req.valid("json");
+    const conversation = await createConversationUseCase({
+      title: data.title,
+      projectId: data.projectId,
+    });
+    return c.json(conversation, 201);
+  },
+);
+
+// New conversation for first message (creates conversation and streams reply)
+conversationRoute.post(
+  "/start",
   zValidator("json", newConversationSchema),
   async (c) => {
     const { message, projectId } = c.req.valid("json");

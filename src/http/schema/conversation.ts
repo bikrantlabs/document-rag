@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { paginationQuerySchema } from "./pagination";
 
-export const listConversationsQuerySchema = paginationQuerySchema;
+export const listConversationsQuerySchema = paginationQuerySchema.extend({
+  projectId: z.uuid().optional(),
+});
 
 export const createConversationSchema = z.object({
-  title: z.string().min(1).max(255),
+  title: z.string().min(1).max(255).nullish(),
   projectId: z.uuid().nullish(), // standalone if omitted or null
 });
 
