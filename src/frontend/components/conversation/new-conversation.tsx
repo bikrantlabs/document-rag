@@ -6,6 +6,7 @@ import {
   type CSSProperties,
 } from "react";
 import { useNavigate, useParams } from "react-router";
+import { NewChatUploader } from "@/frontend/components/documents/new-chat-uploader";
 import { useQueryClient } from "@tanstack/react-query";
 import { RotateCwIcon } from "lucide-react";
 import PromptBar from "./prompt-bar";
@@ -25,6 +26,10 @@ import {
 export function NewConversation() {
   const navigate = useNavigate();
   const { projectId } = useParams<{ projectId?: string }>();
+  const [draftConversationId, setDraftConversationId] = useState<
+    string | null
+  >(null);
+  const [isUploading, setIsUploading] = useState(false);
   const queryClient = useQueryClient();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [suggestedPrompt, setSuggestedPrompt] = useState("");
@@ -42,6 +47,7 @@ export function NewConversation() {
 
   const { message, answer, sources, error, isStreaming, send } =
     useSendMessage({
+      conversationId: draftConversationId,
       projectId: projectId ?? null,
       onComplete,
     });
@@ -127,10 +133,20 @@ export function NewConversation() {
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[var(--page)] via-[var(--page)] to-transparent px-4 pt-12 pb-4">
         <div className="pointer-events-auto mx-auto w-full max-w-3xl">
+          {message === null && (
+            <NewChatUploader
+              projectId={projectId ?? null}
+              conversationId={draftConversationId}
+              onConversationCreated={setDraftConversationId}
+              onUploadingChange={setIsUploading}
+            />
+          )}
           <PromptBar
             demo={false}
-            onSend={(text) => void send(text)}
-            disabled={isStreaming}
+            onSend={(text) => {
+              if (!isUploading) void send(text);
+            }}
+            disabled={isStreaming || isUploading}
             suggestedPrompt={suggestedPrompt}
           />
           {message === null && (
