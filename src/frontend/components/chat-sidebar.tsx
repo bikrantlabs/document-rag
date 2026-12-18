@@ -42,6 +42,7 @@ import {
   SidebarRail,
 } from "@/frontend/components/ui/sidebar";
 import { BrandLockup, BrandMark } from "@/frontend/components/conversation/message-parts";
+import { ConfirmDialog } from "@/frontend/components/ui/alert-dialog";
 import { DEFAULT_PAGE_SIZE } from "@/src/shared/types";
 import type { Conversation } from "@/src/modules/conversations/types";
 import type { Project } from "@/src/modules/projects/types";
@@ -61,6 +62,7 @@ export function ChatSidebar({
   const { data, isPending, isError, isFetching, refetch } = useConversations({
     limit,
     offset: 0,
+    standalone: true,
   });
 
   const location = useLocation();
@@ -81,6 +83,9 @@ export function ChatSidebar({
   const [conversationActionError, setConversationActionError] = useState<
     string | null
   >(null);
+  const [conversationToDelete, setConversationToDelete] =
+    useState<Conversation | null>(null);
+  const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
 
   const activeId =
     activeConversationId ?? location.pathname.match(/^\/c\/([^/]+)/)?.[1];
@@ -136,21 +141,16 @@ export function ChatSidebar({
     }
   };
 
-  const handleDeleteConversation = async (conversation: Conversation) => {
-    const title = conversation.title ?? "New chat";
-    if (
-      !window.confirm(
-        `Delete conversation "${title}"? This cannot be undone.`,
-      )
-    ) {
-      return;
-    }
+  const handleDeleteConversation = async () => {
+    const conversation = conversationToDelete;
+    if (!conversation) return;
     setConversationActionError(null);
     try {
       await deleteConversation.mutateAsync(conversation.id);
       if (activeId === conversation.id) {
         navigate("/");
       }
+      setConversationToDelete(null);
     } catch (error) {
       setConversationActionError(
         error instanceof Error
@@ -160,20 +160,16 @@ export function ChatSidebar({
     }
   };
 
-  const handleDeleteProject = async (project: Project) => {
-    if (
-      !window.confirm(
-        `Delete project "${project.name}" and its conversations?`,
-      )
-    ) {
-      return;
-    }
+  const handleDeleteProject = async () => {
+    const project = projectToDelete;
+    if (!project) return;
     setProjectActionError(null);
     try {
       await deleteProject.mutateAsync(project.id);
       if (location.pathname.startsWith(`/projects/${project.id}`)) {
         navigate("/");
       }
+      setProjectToDelete(null);
     } catch (error) {
       setProjectActionError(
         error instanceof Error ? error.message : "Failed to delete project",
@@ -189,13 +185,23 @@ export function ChatSidebar({
       <SidebarHeader className="gap-4 px-3 pt-4 pb-2">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-            <BrandLockup showTagline />
-          </div>
-          <div className="hidden shrink-0 group-data-[collapsible=icon]:flex">
-            <BrandMark />
+            <Link
+              to="/"
+              aria-label="Recto home"
+              className="block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            >
+              <BrandLockup showTagline />
+            </Link>
           </div>
           <SidebarTrigger
-            className="shrink-0 text-[var(--ink-3)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink)] group-data-[collapsible=icon]:hidden"
+            className="sidebar-expand-button hidden shrink-0 p-0 [&>svg]:hidden"
+            aria-label="Expand sidebar"
+            title="Expand sidebar"
+          >
+            <BrandMark />
+          </SidebarTrigger>
+          <SidebarTrigger
+            className="sidebar-collapse-button shrink-0 text-[var(--ink-3)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink)] group-data-[collapsible=icon]:hidden"
             aria-label="Collapse sidebar"
           />
         </div>
@@ -206,7 +212,7 @@ export function ChatSidebar({
               size="lg"
               tooltip="New chat"
               onClick={onNewChat}
-              className="h-9 gap-2 rounded-[10px] bg-[var(--ink)] px-3 text-[var(--surface)] transition-[background-color,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_88%,var(--ink-2))] hover:text-[var(--surface)] active:scale-[0.985] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+              className="primary-charcoal h-9 gap-2 rounded-[10px] px-3 text-[var(--surface)] transition-[transform] duration-150 hover:text-[var(--surface)] active:scale-[0.985] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
             >
               <PlusIcon className="size-4 shrink-0" strokeWidth={1.75} />
               <span className="min-w-0 flex-1 truncate text-left text-[13px] font-medium group-data-[collapsible=icon]:hidden">
@@ -217,25 +223,8 @@ export function ChatSidebar({
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent className="px-3 pt-4">
+      <SidebarContent className="sidebar-navigation px-3 pt-4">
         <SidebarGroup className="gap-0">
-          <SidebarMenu className="mb-5">
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                render={<Link to="/users" />}
-                isActive={location.pathname === "/users"}
-                tooltip="People"
-                className="h-9 gap-2.5 rounded-[8px] px-3 text-[13px] text-[var(--ink-2)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink)] data-active:bg-[var(--surface)] data-active:text-[var(--ink)] data-active:shadow-[0_0_0_1px_var(--line)]"
-              >
-                <UsersIcon
-                  className="size-4 shrink-0 text-[var(--ink-3)]"
-                  strokeWidth={1.5}
-                />
-                <span className="min-w-0 flex-1 truncate">People</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-
           <SidebarGroupLabel className="mb-2 flex h-6 items-center justify-between px-3 text-[11px] font-medium text-[var(--ink-3)]">
             <span>Projects</span>
             <button
@@ -426,7 +415,10 @@ export function ChatSidebar({
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             variant="destructive"
-                            onClick={() => void handleDeleteProject(project)}
+                            onClick={() => {
+                              setProjectActionError(null);
+                              setProjectToDelete(project);
+                            }}
                           >
                             <Trash2Icon className="size-3.5" strokeWidth={1.5} />
                             Delete
@@ -522,9 +514,10 @@ export function ChatSidebar({
                         <DropdownMenuContent align="end" className="w-36">
                           <DropdownMenuItem
                             variant="destructive"
-                            onClick={() =>
-                              void handleDeleteConversation(conversation)
-                            }
+                            onClick={() => {
+                              setConversationActionError(null);
+                              setConversationToDelete(conversation);
+                            }}
                           >
                             <Trash2Icon className="size-3.5" strokeWidth={1.5} />
                             Delete
@@ -554,6 +547,42 @@ export function ChatSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+
+      <ConfirmDialog
+        open={projectToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setProjectToDelete(null);
+        }}
+        title="Delete project?"
+        description={
+          projectToDelete
+            ? `“${projectToDelete.name}” and its conversations will be deleted. This can’t be undone.`
+            : ""
+        }
+        confirmLabel="Delete project"
+        isPending={deleteProject.isPending}
+        error={projectActionError}
+        icon={Trash2Icon}
+        onConfirm={() => void handleDeleteProject()}
+      />
+
+      <ConfirmDialog
+        open={conversationToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setConversationToDelete(null);
+        }}
+        title="Delete conversation?"
+        description={
+          conversationToDelete
+            ? `“${conversationToDelete.title ?? "New chat"}” and its messages will be deleted. This can’t be undone.`
+            : ""
+        }
+        confirmLabel="Delete conversation"
+        isPending={deleteConversation.isPending}
+        error={conversationActionError}
+        icon={Trash2Icon}
+        onConfirm={() => void handleDeleteConversation()}
+      />
 
       <SidebarRail />
     </Sidebar>

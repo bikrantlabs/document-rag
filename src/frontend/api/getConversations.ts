@@ -3,6 +3,8 @@ import type { PaginatedOptions, PaginatedResult } from "@/src/shared/types";
 
 export type GetConversationsOptions = PaginatedOptions & {
   projectId?: string | null;
+  /** Only return conversations that are not inside a project. */
+  standalone?: boolean;
 };
 
 export async function getConversations(
@@ -17,6 +19,9 @@ export async function getConversations(
   }
   if (options.projectId) {
     params.set("projectId", options.projectId);
+  }
+  if (options.standalone) {
+    params.set("standalone", "true");
   }
   const query = params.toString();
 

@@ -5,11 +5,12 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { NewChatUploader } from "@/frontend/components/documents/new-chat-uploader";
 import { useQueryClient } from "@tanstack/react-query";
-import { RotateCwIcon } from "lucide-react";
+import { ArrowUpRightIcon, FolderIcon, RotateCwIcon } from "lucide-react";
 import PromptBar from "./prompt-bar";
+import { useProject } from "@/frontend/hooks/use-projects";
 import { useSendMessage } from "@/frontend/hooks/use-send-message";
 import { Message, MessageContent } from "@/frontend/components/ui/message";
 import { Markdown } from "@/frontend/components/ui/markdown";
@@ -26,6 +27,8 @@ import {
 export function NewConversation() {
   const navigate = useNavigate();
   const { projectId } = useParams<{ projectId?: string }>();
+  const projectQuery = useProject(projectId);
+  const projectName = projectQuery.data?.name ?? null;
   const [draftConversationId, setDraftConversationId] = useState<
     string | null
   >(null);
@@ -67,21 +70,49 @@ export function NewConversation() {
       {message === null ? (
         <section className="flex flex-1 flex-col justify-center overflow-x-hidden px-5 pt-8 pb-44 sm:px-8">
           <div className="mx-auto flex w-full max-w-3xl flex-col">
-            <div className="rise-in mb-8">
+            <div className="rise-in mb-8 flex flex-wrap items-center gap-3">
               <BrandLockup size="lg" />
+              {projectId && (
+                <>
+                  <span
+                    aria-hidden
+                    className="h-4 w-px bg-[var(--line-strong)]"
+                  />
+                  <Link
+                    to={`/projects/${projectId}`}
+                    title="Back to project"
+                    className="group inline-flex min-w-0 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] py-1 pr-2 pl-2.5 text-[12.5px] font-medium text-[var(--ink-2)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)]"
+                  >
+                    <FolderIcon
+                      className="size-3.5 shrink-0 text-[var(--ink-3)]"
+                      strokeWidth={1.5}
+                    />
+                    <span className="max-w-[220px] truncate">
+                      {projectName ?? "Project"}
+                    </span>
+                    <ArrowUpRightIcon
+                      className="size-3 shrink-0 text-[var(--ink-3)] transition-[color,transform] group-hover:text-[var(--ink)]"
+                      strokeWidth={1.75}
+                    />
+                  </Link>
+                </>
+              )}
             </div>
             <h1
-              className="rise-in max-w-xl font-display text-[38px] leading-[1.08] font-normal tracking-[-0.02em] text-[var(--ink)] sm:text-[50px]"
+              className="rise-in max-w-2xl font-display text-[44px] leading-[1.03] font-semibold tracking-[-0.035em] text-[var(--ink)] sm:text-[58px]"
               style={{ "--rise-delay": "0ms" } as CSSProperties}
             >
-              Ask your library a question
+              {projectId
+                ? "Ask this project a question"
+                : "Ask your library a question"}
             </h1>
             <p
               className="rise-in mt-4 max-w-md text-[15px] leading-6 text-[var(--ink-2)]"
               style={{ "--rise-delay": "60ms" } as CSSProperties}
             >
-              Answers draw from the files in your library and cite the page
-              they came from.
+              {projectId
+                ? "Answers draw from the files shared in this project and cite the page they came from."
+                : "Answers draw from the files in your library and cite the page they came from."}
             </p>
             <div
               className="rise-in mt-10 max-w-xl"
@@ -94,6 +125,15 @@ export function NewConversation() {
       ) : (
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-5 pt-10 pb-52">
+            {projectId && (
+              <Link
+                to={`/projects/${projectId}`}
+                className="flex w-fit items-center gap-1.5 text-[12.5px] text-[var(--ink-3)] transition-colors hover:text-[var(--ink)]"
+              >
+                <FolderIcon className="size-3.5" strokeWidth={1.5} />
+                {projectName ?? "Project"}
+              </Link>
+            )}
             <Message align="end" className="rise-in">
               <MessageContent className="items-end">
                 <UserBubble>
@@ -136,6 +176,7 @@ export function NewConversation() {
           {message === null && (
             <NewChatUploader
               projectId={projectId ?? null}
+              projectName={projectName}
               conversationId={draftConversationId}
               onConversationCreated={setDraftConversationId}
               onUploadingChange={setIsUploading}

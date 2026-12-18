@@ -4,13 +4,44 @@ import { code } from "@streamdown/code";
 import { mermaid } from "@streamdown/mermaid";
 import { math } from "@streamdown/math";
 import { cjk } from "@streamdown/cjk";
+import "katex/dist/katex.min.css";
 import type { Source } from "@/src/shared/types";
 import { linkCitationRefs, parseCitationRef } from "@/frontend/lib/citations";
 import { CitationPill } from "@/frontend/components/conversation/source-citation";
-// import "katex/dist/katex.min.css";
 
 const DefaultAnchor = defaultComponents.a;
 const NO_SOURCES: Source[] = [];
+
+function normalizeLatexDelimiters(markdown: string) {
+  const lines = markdown.split("\n");
+  let fence: { marker: string; length: number } | null = null;
+
+  return lines
+    .map((line) => {
+      const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
+      if (fenceMatch) {
+        const fenceRun = fenceMatch[1];
+        if (!fenceRun) return line;
+        const marker = fenceRun[0]!;
+        if (!fence) {
+          fence = { marker, length: fenceRun.length };
+          return line;
+        }
+        if (fence.marker === marker && fenceRun.length >= fence.length) {
+          fence = null;
+          return line;
+        }
+      }
+
+      if (fence) return line;
+      return line
+        .replace(/\\\[/g, () => "$$")
+        .replace(/\\\]/g, () => "$$")
+        .replace(/\\\(/g, () => "$$")
+        .replace(/\\\)/g, () => "$$");
+    })
+    .join("\n");
+}
 
 export function Markdown(props: { children: string; sources?: Source[] }) {
   const sources = props.sources ?? NO_SOURCES;
@@ -18,7 +49,8 @@ export function Markdown(props: { children: string; sources?: Source[] }) {
   // Turn `[S1]` into a markdown link so the parser gives us a component to
   // render. Refs without a matching source are left as plain text.
   const content = useMemo(
-    () => linkCitationRefs(props.children, sources),
+    () =>
+      linkCitationRefs(normalizeLatexDelimiters(props.children), sources),
     [props.children, sources],
   );
 

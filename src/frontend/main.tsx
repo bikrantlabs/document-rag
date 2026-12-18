@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { TooltipProvider } from "./components/ui/tooltip";
+import { Toaster } from "./components/ui/sonner";
 import "./globals.css";
 import "streamdown/styles.css";
 
@@ -11,6 +12,7 @@ createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <App />
+      <Toaster />
     </TooltipProvider>
   </QueryClientProvider>,
 );

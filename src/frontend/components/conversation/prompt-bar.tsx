@@ -806,10 +806,10 @@ export default function PromptBar({
               disabled={!canSend}
               onClick={send}
               className={`flex size-9 shrink-0 items-center justify-center transition-[background-color,color,transform] duration-200 enabled:active:scale-[0.94] ${
-                pill ? "rounded-full" : "rounded-[11px]"
-              }`}
+                canSend ? "primary-charcoal" : ""
+              } ${pill ? "rounded-full" : "rounded-[11px]"}`}
               style={{
-                background: canSend ? "var(--ink)" : "var(--hover-2)",
+                background: canSend ? undefined : "var(--hover-2)",
                 color: canSend ? "var(--surface)" : "var(--ink-3)",
               }}
             >

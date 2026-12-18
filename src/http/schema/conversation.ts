@@ -3,6 +3,10 @@ import { paginationQuerySchema } from "./pagination";
 
 export const listConversationsQuerySchema = paginationQuerySchema.extend({
   projectId: z.uuid().optional(),
+  standalone: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
 });
 
 export const createConversationSchema = z.object({

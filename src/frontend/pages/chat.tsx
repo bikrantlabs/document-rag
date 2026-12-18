@@ -144,7 +144,7 @@ export function ChatPage() {
                 {!isPending && !isError && data?.items.length === 0 && (
                   <div className="flex flex-col gap-5 py-16">
                     <div>
-                      <h2 className="font-display text-[30px] leading-[1.1] font-normal tracking-[-0.015em] text-[var(--ink)]">
+                      <h2 className="font-display text-[36px] leading-[1.08] font-semibold tracking-[-0.03em] text-[var(--ink)]">
                         Start with a question
                       </h2>
                       <p className="mt-2 max-w-sm text-[14px] leading-6 text-[var(--ink-2)]">

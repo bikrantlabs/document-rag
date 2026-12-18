@@ -6,17 +6,13 @@ import {
 } from "react";
 import { PaperclipIcon } from "lucide-react";
 import { Button } from "@/frontend/components/ui/button";
+import { toast } from "sonner";
 import { createConversation } from "@/frontend/api/createConversation";
 import { useUploadDocument } from "@/frontend/hooks/use-documents";
 
-type UploadStatus = {
-  id: string;
-  tone: "success" | "error";
-  text: string;
-};
-
 type NewChatUploaderProps = {
   projectId: string | null;
+  projectName?: string | null;
   conversationId: string | null;
   onConversationCreated: (conversationId: string) => void;
   onUploadingChange?: (isUploading: boolean) => void;
@@ -24,6 +20,7 @@ type NewChatUploaderProps = {
 
 export function NewChatUploader({
   projectId,
+  projectName,
   conversationId,
   onConversationCreated,
   onUploadingChange,
@@ -32,7 +29,6 @@ export function NewChatUploader({
   const draftConversationIdRef = useRef<string | null>(conversationId);
   const upload = useUploadDocument();
   const [isUploading, setIsUploading] = useState(false);
-  const [statuses, setStatuses] = useState<UploadStatus[]>([]);
 
   useEffect(() => {
     draftConversationIdRef.current = conversationId;
@@ -48,7 +44,6 @@ export function NewChatUploader({
 
     try {
       for (const file of files) {
-        const statusId = `${Date.now()}-${file.name}-${Math.random()}`;
         try {
           let scope: { projectId: string } | { conversationId: string };
 
@@ -66,28 +61,17 @@ export function NewChatUploader({
           }
 
           const result = await upload.mutateAsync({ file, ...scope });
-          setStatuses((current) => [
-            ...current,
-            {
-              id: statusId,
-              tone: "success",
-              text: result.reused
-                ? `${result.document.displayName} was already uploaded — linked the existing document.`
-                : `Uploaded ${result.document.displayName}.`,
-            },
-          ]);
+          toast.success(
+            result.reused
+              ? `${result.document.displayName} was already uploaded — linked the existing document.`
+              : `Uploaded ${result.document.displayName}.`,
+          );
         } catch (error) {
-          setStatuses((current) => [
-            ...current,
-            {
-              id: statusId,
-              tone: "error",
-              text:
-                error instanceof Error
-                  ? error.message
-                  : `Failed to upload ${file.name}.`,
-            },
-          ]);
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : `Failed to upload ${file.name}.`,
+          );
         }
       }
     } finally {
@@ -121,28 +105,11 @@ export function NewChatUploader({
         </Button>
         <span className="text-[12px] text-[var(--ink-3)]">
           {projectId
-            ? "Files attached here are added to this project."
+            ? `Files attached here are added to ${projectName ?? "this project"}.`
             : "Files are added to this conversation."}
         </span>
       </div>
 
-      {statuses.length > 0 && (
-        <div className="mt-2 flex flex-col gap-1">
-          {statuses.map((status) => (
-            <p
-              key={status.id}
-              role={status.tone === "error" ? "alert" : "status"}
-              className={`text-[12px] leading-5 ${
-                status.tone === "error"
-                  ? "text-[var(--red)]"
-                  : "text-[var(--green)]"
-              }`}
-            >
-              {status.text}
-            </p>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

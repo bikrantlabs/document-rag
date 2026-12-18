@@ -15,10 +15,11 @@ export function useConversations(options: GetConversationsOptions = {}) {
   const limit = options.limit ?? DEFAULT_PAGE_SIZE;
   const offset = options.offset ?? 0;
   const projectId = options.projectId ?? null;
+  const standalone = options.standalone ?? false;
 
   return useQuery({
-    queryKey: ["conversations", { limit, offset, projectId }],
-    queryFn: () => getConversations({ limit, offset, projectId }),
+    queryKey: ["conversations", { limit, offset, projectId, standalone }],
+    queryFn: () => getConversations({ limit, offset, projectId, standalone }),
     placeholderData: keepPreviousData,
   });
 }

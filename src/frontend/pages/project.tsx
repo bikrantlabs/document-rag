@@ -4,12 +4,13 @@ import {
   FolderIcon,
   MessageSquareIcon,
   MoreHorizontalIcon,
-  PlusIcon,
   RotateCwIcon,
   Trash2Icon,
 } from "lucide-react";
-import { Button, buttonVariants } from "@/frontend/components/ui/button";
+import { Button } from "@/frontend/components/ui/button";
+import { ProjectPrompt } from "@/frontend/components/conversation/project-prompt";
 import { useProject } from "@/frontend/hooks/use-projects";
+import { ConfirmDialog } from "@/frontend/components/ui/alert-dialog";
 import { useProjectDocuments } from "@/frontend/hooks/use-documents";
 import { DocumentSection } from "@/frontend/components/documents/document-section";
 import {
@@ -23,7 +24,6 @@ import {
   DropdownMenuTrigger,
 } from "@/frontend/components/ui/dropdown-menu";
 import { DEFAULT_PAGE_SIZE } from "@/src/shared/types";
-import { cn } from "cn";
 
 export function ProjectPage() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -31,6 +31,10 @@ export function ProjectPage() {
   const [conversationActionError, setConversationActionError] = useState<
     string | null
   >(null);
+  const [conversationToDelete, setConversationToDelete] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const deleteConversation = useDeleteConversation();
   const projectQuery = useProject(projectId);
   const documentsQuery = useProjectDocuments(projectId);
@@ -72,17 +76,13 @@ export function ProjectPage() {
 
   const project = projectQuery.data;
 
-  const handleDeleteConversation = async (conversationId: string, title: string) => {
-    if (
-      !window.confirm(
-        `Delete conversation "${title}"? This cannot be undone.`,
-      )
-    ) {
-      return;
-    }
+  const handleDeleteConversation = async () => {
+    const conversation = conversationToDelete;
+    if (!conversation) return;
     setConversationActionError(null);
     try {
-      await deleteConversation.mutateAsync(conversationId);
+      await deleteConversation.mutateAsync(conversation.id);
+      setConversationToDelete(null);
     } catch (error) {
       setConversationActionError(
         error instanceof Error
@@ -95,26 +95,17 @@ export function ProjectPage() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--page)]">
       <div className="mx-auto w-full max-w-3xl px-5 pt-10 pb-20 sm:px-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <div className="mb-3 flex items-center gap-2 text-[12px] font-medium text-[var(--ink-3)]">
-              <FolderIcon className="size-3.5" strokeWidth={1.75} />
-              Project
-            </div>
-            <h1 className="truncate font-display text-[32px] leading-[1.1] font-normal tracking-[-0.015em] text-[var(--ink)] sm:text-[38px]">
-              {project.name}
-            </h1>
-            <p className="mt-2 text-[14px] leading-6 text-[var(--ink-2)]">
-              Conversations and documents shared inside this project.
-            </p>
+        <div className="min-w-0">
+          <div className="mb-3 flex items-center gap-2 text-[12px] font-medium text-[var(--ink-3)]">
+            <FolderIcon className="size-3.5" strokeWidth={1.75} />
+            Project
           </div>
-          <Link
-            to={`/projects/${project.id}/new`}
-            className={cn(buttonVariants(), "h-9 shrink-0 gap-2 px-3.5")}
-          >
-            <PlusIcon className="size-4" strokeWidth={1.75} />
-            New chat
-          </Link>
+          <h1 className="truncate font-display text-[38px] leading-[1.06] font-semibold tracking-[-0.03em] text-[var(--ink)] sm:text-[46px]">
+            {project.name}
+          </h1>
+          <p className="mt-2 text-[14px] leading-6 text-[var(--ink-2)]">
+            Conversations and documents shared inside this project.
+          </p>
         </div>
 
         <div className="mt-10">
@@ -126,6 +117,10 @@ export function ProjectPage() {
             onRetry={() => documentsQuery.refetch()}
             description="PDF and TXT files shared by every conversation in this project."
           />
+        </div>
+
+        <div className="mt-10">
+          <ProjectPrompt projectId={project.id} projectName={project.name} />
         </div>
 
         <section className="mt-10">
@@ -176,7 +171,7 @@ export function ProjectPage() {
                     No conversations in this project yet.
                   </p>
                   <p className="mt-1 text-[12.5px] text-[var(--ink-3)]">
-                    Start a new chat to use this project&apos;s documents.
+                    Ask a question above to start a conversation.
                   </p>
                 </div>
               )}
@@ -220,9 +215,13 @@ export function ProjectPage() {
                     <DropdownMenuContent align="end" className="w-36">
                       <DropdownMenuItem
                         variant="destructive"
-                        onClick={() =>
-                          void handleDeleteConversation(conversation.id, title)
-                        }
+                        onClick={() => {
+                          setConversationActionError(null);
+                          setConversationToDelete({
+                            id: conversation.id,
+                            title,
+                          });
+                        }}
                       >
                         <Trash2Icon className="size-3.5" strokeWidth={1.5} />
                         Delete
@@ -250,6 +249,24 @@ export function ProjectPage() {
           )}
         </section>
       </div>
+
+      <ConfirmDialog
+        open={conversationToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setConversationToDelete(null);
+        }}
+        title="Delete conversation?"
+        description={
+          conversationToDelete
+            ? `“${conversationToDelete.title}” and its messages will be deleted. This can’t be undone.`
+            : ""
+        }
+        confirmLabel="Delete conversation"
+        isPending={deleteConversation.isPending}
+        error={conversationActionError}
+        icon={Trash2Icon}
+        onConfirm={() => void handleDeleteConversation()}
+      />
     </div>
   );
 }

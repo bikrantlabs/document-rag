@@ -22,8 +22,13 @@ conversationRoute.get(
   "/",
   zValidator("query", listConversationsQuerySchema),
   async (c) => {
-    const { limit, offset, projectId } = c.req.valid("query");
-    const result = await getConversationsUseCase({ limit, offset, projectId });
+    const { limit, offset, projectId, standalone } = c.req.valid("query");
+    const result = await getConversationsUseCase({
+      limit,
+      offset,
+      projectId,
+      standalone,
+    });
     return c.json(result);
   },
 );

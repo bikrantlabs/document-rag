@@ -15,6 +15,8 @@ type ConversationRow = {
 
 export type ConversationReadOptions = PaginatedOptions & {
   projectId?: string;
+  /** Only conversations that are not attached to a project. */
+  standalone?: boolean;
 };
 
 const toConversation = (row: ConversationRow): Conversation => ({
@@ -41,9 +43,9 @@ export const conversationRepo = {
 
     const filtered = () => {
       const query = db("conversations");
-      return opts.projectId
-        ? query.where({ project_id: opts.projectId })
-        : query;
+      if (opts.projectId) return query.where({ project_id: opts.projectId });
+      if (opts.standalone) return query.whereNull("project_id");
+      return query;
     };
 
     const [rows, countRow] = await Promise.all([

@@ -11,9 +11,10 @@ import {
   RotateCwIcon,
   Trash2Icon,
   UploadIcon,
-  XIcon,
 } from "lucide-react";
 import { Button } from "@/frontend/components/ui/button";
+import { ConfirmDialog } from "@/frontend/components/ui/alert-dialog";
+import { toast } from "sonner";
 import { documentKeys, useDeleteDocument } from "@/frontend/hooks/use-documents";
 import {
   uploadDocument,
@@ -25,8 +26,6 @@ type PendingUpload = {
   id: string;
   fileName: string;
   mimeType: string;
-  status: "uploading" | "error";
-  error?: string;
 };
 
 type DocumentSectionProps = {
@@ -98,43 +97,21 @@ function DocumentCard({
 
 function PendingUploadCard({
   upload,
-  onDismiss,
 }: {
   upload: PendingUpload;
-  onDismiss: () => void;
 }) {
-  const isError = upload.status === "error";
-
   return (
     <article
-      aria-busy={!isError}
-      className={`rise-in relative flex aspect-square min-w-0 flex-col rounded-[12px] border p-3 ${
-        isError
-          ? "border-[color-mix(in_srgb,var(--red)_30%,var(--line))] bg-[var(--red-tint)]"
-          : "border-dashed border-[var(--line-strong)] bg-[var(--surface)]"
-      }`}
+      aria-busy="true"
+      className="rise-in relative flex aspect-square min-w-0 flex-col rounded-[12px] border border-dashed border-[var(--line-strong)] bg-[var(--surface)] p-3"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--inset)] text-[var(--ink-3)]">
-          {isError ? (
-            <FileTextIcon className="size-4" strokeWidth={1.5} />
-          ) : (
-            <LoaderCircleIcon
-              className="size-4 animate-spin"
-              strokeWidth={1.75}
-            />
-          )}
+          <LoaderCircleIcon
+            className="size-4 animate-spin"
+            strokeWidth={1.75}
+          />
         </div>
-        {isError && (
-          <button
-            type="button"
-            aria-label={`Dismiss failed upload ${upload.fileName}`}
-            onClick={onDismiss}
-            className="-mt-1 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--ink-3)] transition-colors hover:bg-[var(--hover-2)] hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/30 focus-visible:outline-none"
-          >
-            <XIcon className="size-3.5" strokeWidth={1.75} />
-          </button>
-        )}
       </div>
 
       <p
@@ -145,27 +122,15 @@ function PendingUploadCard({
       </p>
 
       <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-        <div className="min-w-0 flex-1">
-          {isError ? (
-            <p
-              role="alert"
-              className="line-clamp-2 text-[11px] leading-4 text-[var(--red)]"
-              title={upload.error}
-            >
-              {upload.error ?? "Upload failed"}
-            </p>
-          ) : (
-            <div
-              role="status"
-              className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--ink-3)]"
-            >
-              <LoaderCircleIcon
-                className="size-3.5 shrink-0 animate-spin"
-                strokeWidth={1.75}
-              />
-              Uploading…
-            </div>
-          )}
+        <div
+          role="status"
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px] font-medium text-[var(--ink-3)]"
+        >
+          <LoaderCircleIcon
+            className="size-3.5 shrink-0 animate-spin"
+            strokeWidth={1.75}
+          />
+          Uploading…
         </div>
         <span className="shrink-0 rounded-[5px] bg-[var(--inset)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--ink-3)]">
           {upload.mimeType}
@@ -187,11 +152,11 @@ export function DocumentSection({
   const queryClient = useQueryClient();
   const deleteDocument = useDeleteDocument();
   const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([]);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [deletingDocumentId, setDeletingDocumentId] = useState<string | null>(
     null,
   );
+  const [documentToDelete, setDocumentToDelete] =
+    useState<DocumentSummary | null>(null);
 
   const scopeKey =
     "projectId" in scope
@@ -200,9 +165,8 @@ export function DocumentSection({
 
   useEffect(() => {
     setPendingUploads([]);
-    setStatusMessage(null);
-    setActionError(null);
     setDeletingDocumentId(null);
+    setDocumentToDelete(null);
   }, [scopeKey]);
 
   const invalidateScopeDocuments = async () => {
@@ -220,25 +184,17 @@ export function DocumentSection({
       setPendingUploads((current) =>
         current.filter((item) => item.id !== pending.id),
       );
-      setStatusMessage(
+      toast.success(
         result.reused
           ? `${result.document.displayName} was already uploaded — linked the existing document.`
           : `Uploaded ${result.document.displayName}.`,
       );
     } catch (error) {
       setPendingUploads((current) =>
-        current.map((item) =>
-          item.id === pending.id
-            ? {
-                ...item,
-                status: "error",
-                error:
-                  error instanceof Error
-                    ? error.message
-                    : "Failed to upload document.",
-              }
-            : item,
-        ),
+        current.filter((item) => item.id !== pending.id),
+      );
+      toast.error(
+        error instanceof Error ? error.message : "Failed to upload document.",
       );
     }
   };
@@ -248,14 +204,10 @@ export function DocumentSection({
     event.target.value = "";
     if (files.length === 0) return;
 
-    setStatusMessage(null);
-    setActionError(null);
-
     const pending = files.map((file) => ({
       id: crypto.randomUUID(),
       fileName: file.name,
       mimeType: fileTypeLabel(file.name),
-      status: "uploading" as const,
     }));
 
     setPendingUploads((current) => [...current, ...pending]);
@@ -268,18 +220,10 @@ export function DocumentSection({
     });
   };
 
-  const handleDeleteDocument = async (document: DocumentSummary) => {
-    const scopeLabel =
-      "projectId" in scope ? "this project" : "this conversation";
-    if (
-      !window.confirm(
-        `Remove "${document.displayName}" from ${scopeLabel}? If it isn't used elsewhere, the file will be deleted.`,
-      )
-    ) {
-      return;
-    }
+  const handleDeleteDocument = async () => {
+    const document = documentToDelete;
+    if (!document) return;
 
-    setActionError(null);
     setDeletingDocumentId(document.id);
     try {
       const input =
@@ -290,11 +234,10 @@ export function DocumentSection({
               conversationId: scope.conversationId,
             };
       await deleteDocument.mutateAsync(input);
+      setDocumentToDelete(null);
     } catch (error) {
-      setActionError(
-        error instanceof Error
-          ? error.message
-          : "Failed to delete document.",
+      toast.error(
+        error instanceof Error ? error.message : "Failed to delete document.",
       );
     } finally {
       setDeletingDocumentId(null);
@@ -302,15 +245,7 @@ export function DocumentSection({
   };
 
   const pendingCards = pendingUploads.map((upload) => (
-    <PendingUploadCard
-      key={upload.id}
-      upload={upload}
-      onDismiss={() =>
-        setPendingUploads((current) =>
-          current.filter((item) => item.id !== upload.id),
-        )
-      }
-    />
+    <PendingUploadCard key={upload.id} upload={upload} />
   ));
 
   const documentCards = documents.map((document) => (
@@ -318,7 +253,7 @@ export function DocumentSection({
       key={document.id}
       document={document}
       isDeleting={deletingDocumentId === document.id}
-      onDelete={() => void handleDeleteDocument(document)}
+      onDelete={() => setDocumentToDelete(document)}
     />
   ));
 
@@ -357,24 +292,6 @@ export function DocumentSection({
         </div>
       </div>
 
-      {statusMessage && (
-        <p
-          role="status"
-          className="mb-2 rounded-[8px] border border-[color-mix(in_srgb,var(--green)_25%,var(--line))] bg-[var(--green-tint)] px-3 py-2 text-[12.5px] text-[var(--green)]"
-        >
-          {statusMessage}
-        </p>
-      )}
-
-      {actionError && (
-        <p
-          role="alert"
-          className="mb-2 rounded-[8px] border border-[color-mix(in_srgb,var(--red)_25%,var(--line))] bg-[var(--red-tint)] px-3 py-2 text-[12.5px] text-[var(--red)]"
-        >
-          {actionError}
-        </p>
-      )}
-
       {isError ? (
         <div className="flex flex-col items-start gap-3 rounded-[14px] border border-[var(--line)] bg-[var(--surface)] p-4">
           <p className="text-[13px] text-[var(--ink-2)]">
@@ -412,6 +329,26 @@ export function DocumentSection({
           {documentCards}
         </div>
       )}
+
+      <ConfirmDialog
+        open={documentToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setDocumentToDelete(null);
+        }}
+        title="Remove document?"
+        description={
+          documentToDelete
+            ? `“${documentToDelete.displayName}” will be removed from ${
+                "projectId" in scope ? "this project" : "this conversation"
+              }. If it isn’t used elsewhere, the file will be deleted.`
+            : ""
+        }
+        confirmLabel="Remove document"
+        pendingLabel="Removing…"
+        isPending={deletingDocumentId !== null}
+        icon={Trash2Icon}
+        onConfirm={() => void handleDeleteDocument()}
+      />
     </section>
   );
 }
