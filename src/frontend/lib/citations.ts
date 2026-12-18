@@ -1,7 +1,12 @@
 import type { Source } from "@/src/shared/types";
 
 const CITATION_HREF_PREFIX = "#source-";
-const CITATION_REF_PATTERN = /\[(S\d+)\](?!\()/g;
+// Models occasionally emit full-width brackets (`【S1】`) alongside ASCII
+// brackets (`[S1]`). Both should resolve to the same citation pill.
+const CITATION_REF_PATTERN =
+  /(?:\[(S\d+)\](?!\()|【(S\d+)】|［(S\d+)］)/g;
+const CITATION_REF_MATCH_PATTERN =
+  /(?:\[(S\d+)\](?!\()|【(S\d+)】|［(S\d+)］)/g;
 
 // Splits fenced code blocks, inline code spans, and everything else so we only
 // rewrite citations in prose.
@@ -22,10 +27,19 @@ export function linkCitationRefs(markdown: string, sources: Source[]): string {
     .map((part, index) => {
       // Captured code segments are at odd indices; leave them untouched.
       if (index % 2 === 1) return part;
-      return part.replace(CITATION_REF_PATTERN, (match, ref: string) => {
-        if (!knownRefs.has(ref)) return match;
-        return `[${ref}](${CITATION_HREF_PREFIX}${ref})`;
-      });
+      return part.replace(
+        CITATION_REF_PATTERN,
+        (
+          match: string,
+          asciiRef?: string,
+          cjkRef?: string,
+          fullwidthRef?: string,
+        ) => {
+          const ref = asciiRef ?? cjkRef ?? fullwidthRef;
+          if (!ref || !knownRefs.has(ref)) return match;
+          return `[${ref}](${CITATION_HREF_PREFIX}${ref})`;
+        },
+      );
     })
     .join("");
 }
@@ -40,8 +54,9 @@ export function getCitedSources(content: string, sources: Source[]): Source[] {
   const citedRefs = new Set<string>();
   content.split(CODE_SEGMENT_PATTERN).forEach((part, index) => {
     if (index % 2 === 1) return;
-    for (const match of part.matchAll(/\[(S\d+)\]/g)) {
-      if (match[1]) citedRefs.add(match[1]);
+    for (const match of part.matchAll(CITATION_REF_MATCH_PATTERN)) {
+      const ref = match[1] ?? match[2] ?? match[3];
+      if (ref) citedRefs.add(ref);
     }
   });
 
