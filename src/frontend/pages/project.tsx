@@ -8,6 +8,8 @@ import {
 } from "lucide-react";
 import { Button, buttonVariants } from "@/frontend/components/ui/button";
 import { useProject } from "@/frontend/hooks/use-projects";
+import { useProjectDocuments } from "@/frontend/hooks/use-documents";
+import { DocumentSection } from "@/frontend/components/documents/document-section";
 import { useConversations } from "@/frontend/hooks/use-conversations";
 import { DEFAULT_PAGE_SIZE } from "@/src/shared/types";
 import { cn } from "cn";
@@ -16,6 +18,7 @@ export function ProjectPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
   const projectQuery = useProject(projectId);
+  const documentsQuery = useProjectDocuments(projectId);
   const conversationsQuery = useConversations({
     projectId: projectId ?? null,
     limit,
@@ -77,6 +80,17 @@ export function ProjectPage() {
             <PlusIcon className="size-4" strokeWidth={1.75} />
             New chat
           </Link>
+        </div>
+
+        <div className="mt-10">
+          <DocumentSection
+            scope={{ projectId: project.id }}
+            documents={documentsQuery.data?.items ?? []}
+            isLoading={documentsQuery.isPending}
+            isError={documentsQuery.isError}
+            onRetry={() => documentsQuery.refetch()}
+            description="PDF and TXT files shared by every conversation in this project."
+          />
         </div>
 
         <section className="mt-10">
