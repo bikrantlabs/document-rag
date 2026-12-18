@@ -1,6 +1,5 @@
-import type { PaginatedOptions } from "@/src/shared/types";
-import { conversationRepo } from "../conversation.repo";
+import { conversationRepo, type ConversationReadOptions } from "../conversation.repo";
 
-export function getConversationsUseCase(opts?: PaginatedOptions) {
+export function getConversationsUseCase(opts?: ConversationReadOptions) {
   return conversationRepo.read(opts);
 }

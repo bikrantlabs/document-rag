@@ -6,6 +6,7 @@
  * below build on those values so the whole app picks up the smooth shadows. */
 @import "shadow-plugin/unprefixed";
 @source "../../node_modules/streamdown/dist/*.js";
+@source "../../node_modules/@streamdown/math/dist/*.js";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -81,6 +82,12 @@
   --accent: oklch(0.5 0.145 252);
   --accent-ink: oklch(0.44 0.14 252);
   --accent-tint: oklch(0.955 0.022 250);
+
+  /* primary button — charcoal slab with a subtle top-to-bottom lift */
+  --primary-top: oklch(0.31 0.008 72);
+  --primary-bottom: oklch(0.225 0.008 70);
+  --primary-top-hover: oklch(0.34 0.008 72);
+  --primary-bottom-hover: oklch(0.255 0.008 70);
 
   /* semantic */
   --green: oklch(0.603 0.155 150.883);
@@ -168,6 +175,11 @@
   --orange-tint: oklch(0.746 0.156 55.642 / 0.14);
   --red: oklch(0.666 0.18 21.433);
   --red-tint: oklch(0.666 0.18 21.433 / 0.14);
+
+  --primary-top: oklch(0.95 0.003 85);
+  --primary-bottom: oklch(0.885 0.003 85);
+  --primary-top-hover: oklch(0.975 0.003 85);
+  --primary-bottom-hover: oklch(0.915 0.003 85);
 
   --tooltip-bg: oklch(0.182 0.004 264.459);
   --tooltip-fg: oklch(0.964 0.002 247.839);
@@ -263,9 +275,9 @@
   --shadow-overlay: var(--shadow-overlay);
 
   /* type */
-  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, "SF Mono", monospace;
-  --font-display: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+  --font-display: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
 
   /* radii — chips 6, controls 8, cards 10, windows 14, pills 999 */
   --radius-chip: 6px;
@@ -300,6 +312,29 @@ body {
   * {
     @apply border-border outline-ring/50;
   }
+}
+
+.primary-charcoal {
+  background-color: var(--primary-bottom);
+  background-image: linear-gradient(
+    180deg,
+    var(--primary-top),
+    var(--primary-bottom)
+  );
+  box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 0.08);
+}
+
+.primary-charcoal:not(:disabled):hover {
+  background-image: linear-gradient(
+    180deg,
+    var(--primary-top-hover),
+    var(--primary-bottom-hover)
+  );
+}
+
+.primary-charcoal:disabled {
+  background-image: none;
+  box-shadow: none;
 }
 
 ::selection {
@@ -593,6 +628,22 @@ a:focus-visible .animated-underline::after {
 [data-sidebar-collapsed="true"] .sidebar-glide-highlight {
   right: auto;
   width: 36px;
+}
+
+/* Keep only the brand control and New chat action in the icon sidebar. */
+[data-collapsible="icon"] [data-slot="sidebar-header"] {
+  padding-inline: 8px;
+}
+
+[data-collapsible="icon"] .sidebar-expand-button {
+  display: inline-flex;
+  align-self: center;
+  justify-content: center;
+}
+
+[data-collapsible="icon"] .sidebar-collapse-button,
+[data-collapsible="icon"] .sidebar-navigation {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1792,7 +1843,7 @@ th.is-colsel .records-header-icon {
   background: var(--accent-tint);
   color: var(--accent-ink);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 500;
   line-height: 1.6;
   letter-spacing: 0;
@@ -1805,8 +1856,8 @@ th.is-colsel .records-header-icon {
 
 /* Assistant prose: a comfortable measure with calm list markers. */
 .answer-prose {
-  font-size: 14.5px;
-  line-height: 1.72;
+  font-size: 16px;
+  line-height: 1.68;
   color: var(--ink);
 }
 

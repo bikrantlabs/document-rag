@@ -7,13 +7,13 @@ const BRAND_MARK_SIZES = {
     tab: "size-1.5",
   },
   md: {
-    box: "size-7 rounded-[7px]",
-    letter: "text-[17px]",
+    box: "size-8 rounded-[8px]",
+    letter: "text-[19px]",
     tab: "size-2",
   },
   lg: {
-    box: "size-9 rounded-[9px]",
-    letter: "text-[22px]",
+    box: "size-10 rounded-[10px]",
+    letter: "text-[24px]",
     tab: "size-2.5",
   },
 } as const;
@@ -37,7 +37,7 @@ export function BrandMark({
       className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-[var(--ink)] text-[var(--page)] ${preset.box} ${className}`}
     >
       <span
-        className={`-translate-y-[1px] font-display leading-none font-medium ${preset.letter}`}
+        className={`-translate-y-[1px] font-display leading-none font-semibold ${preset.letter}`}
       >
         R
       </span>
@@ -61,8 +61,8 @@ export function BrandLockup({
       <BrandMark size={size} />
       <div className="min-w-0">
         <p
-          className={`truncate font-display leading-none font-medium tracking-[-0.01em] text-[var(--ink)] ${
-            size === "lg" ? "text-[23px]" : "text-[19px]"
+          className={`truncate font-display leading-none font-semibold tracking-[-0.02em] text-[var(--ink)] ${
+            size === "lg" ? "text-[28px]" : "text-[22px]"
           }`}
         >
           Recto
@@ -107,7 +107,7 @@ export function ThinkingLine() {
 /** The reader's own message: a sheet of paper on the desk, right-aligned. */
 export function UserBubble({ children }: { children: ReactNode }) {
   return (
-    <div className="max-w-[85%] rounded-[14px] rounded-br-[5px] border border-[var(--line)] bg-[var(--surface)] px-4 py-2.5 text-[14px] leading-6 text-[var(--ink)] shadow-[0_1px_2px_oklch(0.25_0.02_80_/_0.04)]">
+    <div className="max-w-[85%] rounded-[14px] rounded-br-[5px] border border-[var(--line)] bg-[var(--surface)] px-4 py-2.5 text-[15px] leading-6 text-[var(--ink)] shadow-[0_1px_2px_oklch(0.25_0.02_80_/_0.04)]">
       {children}
     </div>
   );
