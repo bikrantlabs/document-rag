@@ -86,3 +86,39 @@ export async function uploadDocument(
   }
   return res.json();
 }
+
+export async function deleteProjectDocument(
+  projectId: string,
+  documentId: string,
+): Promise<void> {
+  const res = await fetch(
+    `/api/projects/${encodeURIComponent(projectId)}/documents/${encodeURIComponent(documentId)}`,
+    { method: "DELETE" },
+  );
+  if (!res.ok) {
+    throw new Error(
+      await parseError(
+        res,
+        `Failed to delete document (${res.status})`,
+      ),
+    );
+  }
+}
+
+export async function deleteConversationDocument(
+  conversationId: string,
+  documentId: string,
+): Promise<void> {
+  const res = await fetch(
+    `/api/conversations/${encodeURIComponent(conversationId)}/documents/${encodeURIComponent(documentId)}`,
+    { method: "DELETE" },
+  );
+  if (!res.ok) {
+    throw new Error(
+      await parseError(
+        res,
+        `Failed to delete document (${res.status})`,
+      ),
+    );
+  }
+}

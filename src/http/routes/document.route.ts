@@ -7,7 +7,12 @@ import { conversationRepo } from "@/src/modules/conversations/conversation.repo"
 import { projectRepo } from "@/src/modules/projects/project.repo";
 import { documentRepo } from "@/src/repository/document.repo";
 import { uploadService } from "@/src/upload.service";
-import { uploadScopeSchema } from "../schema/document";
+import {
+  conversationDocumentParamSchema,
+  projectDocumentParamSchema,
+  uploadScopeSchema,
+} from "../schema/document";
+import { removeDocumentFromScopeUseCase } from "@/src/modules/documents/remove-document-from-scope.usecase";
 import { conversationIdParamSchema } from "../schema/conversation";
 import { projectIdParamSchema } from "../schema/project";
 
@@ -138,6 +143,59 @@ documentRoute.get(
     return c.json({
       items: await documentRepo.listByConversation(conversationId),
     });
+  },
+);
+
+documentRoute.delete(
+  "/projects/:projectId/documents/:documentId",
+  async (c) => {
+    const parsed = projectDocumentParamSchema.safeParse(c.req.param());
+    if (!parsed.success) {
+      return c.json({ error: "Invalid projectId or documentId." }, 400);
+    }
+    const { projectId, documentId } = parsed.data;
+    if (!(await projectRepo.findById(projectId))) {
+      return c.json({ error: `Project not found: ${projectId}` }, 404);
+    }
+    const removed = await removeDocumentFromScopeUseCase(
+      { projectId },
+      documentId,
+    );
+    if (!removed) {
+      return c.json(
+        { error: `Document not found in project: ${documentId}` },
+        404,
+      );
+    }
+    return c.body(null, 204);
+  },
+);
+
+documentRoute.delete(
+  "/conversations/:conversationId/documents/:documentId",
+  async (c) => {
+    const parsed = conversationDocumentParamSchema.safeParse(c.req.param());
+    if (!parsed.success) {
+      return c.json({ error: "Invalid conversationId or documentId." }, 400);
+    }
+    const { conversationId, documentId } = parsed.data;
+    if (!(await conversationRepo.findById(conversationId))) {
+      return c.json(
+        { error: `Conversation not found: ${conversationId}` },
+        404,
+      );
+    }
+    const removed = await removeDocumentFromScopeUseCase(
+      { conversationId },
+      documentId,
+    );
+    if (!removed) {
+      return c.json(
+        { error: `Document not found in conversation: ${documentId}` },
+        404,
+      );
+    }
+    return c.body(null, 204);
   },
 );
 

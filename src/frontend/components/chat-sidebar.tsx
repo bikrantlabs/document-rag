@@ -389,7 +389,7 @@ export function ChatSidebar({
                           `/projects/${project.id}`,
                         )}
                         tooltip={project.name}
-                        className="group/chat relative h-9 gap-2.5 rounded-[8px] px-3 pr-8 text-[13px] text-[var(--ink-2)] transition-[background-color,color] duration-150 before:absolute before:top-1/2 before:left-0 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-full before:bg-[var(--accent)] before:opacity-0 hover:bg-[var(--hover)] hover:text-[var(--ink)] data-active:bg-[var(--surface)] data-active:text-[var(--ink)] data-active:shadow-[0_0_0_1px_var(--line)] data-active:before:opacity-100"
+                        className="group/chat relative h-9 gap-2.5 rounded-[8px] px-3 pr-14 text-[13px] text-[var(--ink-2)] transition-[background-color,color] duration-150 before:absolute before:top-1/2 before:left-0 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-full before:bg-[var(--accent)] before:opacity-0 hover:bg-[var(--hover)] hover:text-[var(--ink)] data-active:bg-[var(--surface)] data-active:text-[var(--ink)] data-active:shadow-[0_0_0_1px_var(--line)] data-active:before:opacity-100"
                       >
                         <FolderIcon
                           className="size-4 shrink-0 text-[var(--ink-3)]"
@@ -399,10 +399,18 @@ export function ChatSidebar({
                           {project.name}
                         </span>
                       </SidebarMenuButton>
+                      <Link
+                        to={`/projects/${project.id}/new`}
+                        aria-label={`New chat in ${project.name}`}
+                        title="New chat in project"
+                        className="absolute right-8 z-10 flex size-6 items-center justify-center rounded-[6px] text-[var(--ink-3)] opacity-70 transition-[background-color,color,opacity] hover:bg-[var(--hover-2)] hover:text-[var(--ink)] focus-visible:opacity-100 group-hover/project:opacity-100 group-focus-within/project:opacity-100 group-data-[collapsible=icon]:hidden"
+                      >
+                        <PlusIcon className="size-3.5" strokeWidth={1.75} />
+                      </Link>
                       <DropdownMenu>
                         <DropdownMenuTrigger
                           aria-label={`Project actions for ${project.name}`}
-                          className="absolute right-1.5 flex size-6 items-center justify-center rounded-[6px] text-[var(--ink-3)] opacity-0 transition-[background-color,color,opacity] hover:bg-[var(--hover-2)] hover:text-[var(--ink)] focus-visible:opacity-100 group-hover/project:opacity-100 data-popup-open:opacity-100 group-data-[collapsible=icon]:hidden"
+                          className="absolute right-1.5 z-10 flex size-6 items-center justify-center rounded-[6px] text-[var(--ink-3)] opacity-0 transition-[background-color,color,opacity] hover:bg-[var(--hover-2)] hover:text-[var(--ink)] focus-visible:opacity-100 group-hover/project:opacity-100 group-focus-within/project:opacity-100 data-popup-open:opacity-100 group-data-[collapsible=icon]:hidden"
                         >
                           <MoreHorizontalIcon
                             className="size-3.5"

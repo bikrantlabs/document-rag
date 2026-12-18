@@ -40,3 +40,42 @@ describe("POST /api/documents validation", () => {
     expect((await postDocument(form)).status).toBe(400);
   });
 });
+
+const deleteDocument = (path: string) =>
+  api.fetch(new Request(`http://test${path}`, { method: "DELETE" }));
+
+describe("DELETE scoped document", () => {
+  test("rejects invalid project document params", async () => {
+    expect(
+      (
+        await deleteDocument(
+          `/api/projects/not-a-uuid/documents/${crypto.randomUUID()}`,
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await deleteDocument(
+          `/api/projects/${crypto.randomUUID()}/documents/not-a-uuid`,
+        )
+      ).status,
+    ).toBe(400);
+  });
+
+  test("rejects invalid conversation document params", async () => {
+    expect(
+      (
+        await deleteDocument(
+          `/api/conversations/not-a-uuid/documents/${crypto.randomUUID()}`,
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await deleteDocument(
+          `/api/conversations/${crypto.randomUUID()}/documents/not-a-uuid`,
+        )
+      ).status,
+    ).toBe(400);
+  });
+});

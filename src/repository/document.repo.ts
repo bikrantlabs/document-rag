@@ -165,6 +165,26 @@ const documentRepo = {
       .orderBy("d.id", "desc");
     return rows.map(toListItem);
   },
+  unlinkFromProject: async (
+    projectId: string,
+    documentId: string,
+    trx: Trx,
+  ): Promise<boolean> => {
+    const count = await trx("project_documents")
+      .where({ project_id: projectId, document_id: documentId })
+      .delete();
+    return count > 0;
+  },
+  unlinkFromConversation: async (
+    conversationId: string,
+    documentId: string,
+    trx: Trx,
+  ): Promise<boolean> => {
+    const count = await trx("conversation_documents")
+      .where({ conversation_id: conversationId, document_id: documentId })
+      .delete();
+    return count > 0;
+  },
   deleteOrphanDocuments: async (
     documentIds: string[],
     trx: Trx,

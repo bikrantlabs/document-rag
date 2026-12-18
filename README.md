@@ -46,7 +46,7 @@ bun run dev
 ## Using the app
 
 1. In the sidebar, create a project (or use a standalone chat).
-2. Open the project page and upload `.pdf` or `.txt` files to the project, or open a conversation and manage its documents from the **Documents** panel.
+2. Open the project page and upload multiple `.pdf` or `.txt` files at once to the project, or open a conversation and manage its documents from the **Documents** panel. Uploads continue in the background while pending document cards show a spinner, so more files can be queued before earlier ones finish. Documents can be removed from a project or conversation; the underlying file is deleted only when it has no remaining links.
 3. Start a chat inside the project, or start a standalone **New chat**. In a standalone new chat, attaching a file creates a draft conversation and links the file to it before the first message is sent.
 4. Uploading a file with the same contents as an existing document reuses that document and links it to the selected project or conversation instead of storing a duplicate.
 
@@ -60,6 +60,8 @@ Uploads are supported for PDF and TXT only. Deleting a project or conversation r
 | `POST /api/documents` | Upload multipart `file` with exactly one of `projectId` or `conversationId` |
 | `GET /api/projects/:projectId/documents` | List documents linked to a project |
 | `GET /api/conversations/:conversationId/documents` | List documents linked to a conversation |
+| `DELETE /api/projects/:projectId/documents/:documentId` | Unlink a document from a project and delete it if orphaned |
+| `DELETE /api/conversations/:conversationId/documents/:documentId` | Unlink a document from a conversation and delete it if orphaned |
 | `GET/POST /api/conversations` | List conversations (optionally `?projectId=`) or create a draft conversation |
 | `POST /api/conversations/start` | Create a conversation and stream the first message |
 | `POST /api/conversations/:conversationId/messages` | Stream a follow-up message in an existing conversation |

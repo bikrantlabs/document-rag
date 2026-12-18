@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  deleteConversationDocument,
+  deleteProjectDocument,
   getConversationDocuments,
   getProjectDocuments,
   uploadDocument,
@@ -38,6 +40,24 @@ export function useUploadDocument() {
   return useMutation({
     mutationFn: (input: UploadDocumentScope & { file: File }) =>
       uploadDocument(input),
+    onSuccess: async (_result, input) => {
+      const queryKey =
+        "projectId" in input
+          ? documentKeys.project(input.projectId)
+          : documentKeys.conversation(input.conversationId);
+      await queryClient.invalidateQueries({ queryKey });
+    },
+  });
+}
+
+export function useDeleteDocument() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: UploadDocumentScope & { documentId: string }) =>
+      "projectId" in input
+        ? deleteProjectDocument(input.projectId, input.documentId)
+        : deleteConversationDocument(input.conversationId, input.documentId),
     onSuccess: async (_result, input) => {
       const queryKey =
         "projectId" in input
