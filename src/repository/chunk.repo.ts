@@ -54,6 +54,7 @@ export const chunkRepo = {
   fullTextSearch: async (
     query: string,
     limit: number,
+    documentIds: string[],
   ): Promise<ChunkSearchResult[]> => {
     const text = query.trim();
     if (!text) return [];
@@ -93,6 +94,7 @@ export const chunkRepo = {
       JOIN documents d ON d.id = c.document_id
       CROSS JOIN q
       WHERE c.search_vector @@ q.query   -- NULL query (all stopwords) => no rows
+        AND c.document_id = ANY(?::uuid[])
     )
     SELECT
       id, document_id, document_name, chunk_index, content, metadata,
@@ -102,7 +104,7 @@ export const chunkRepo = {
     ORDER BY matched_terms DESC, rank DESC
     LIMIT ?
     `,
-      [text, limit],
+      [text, documentIds, limit],
     );
 
     return rows.map(
@@ -125,6 +127,7 @@ export const chunkRepo = {
   vectorSearch: async (
     queryEmbedding: number[],
     limit: number,
+    documentIds: string[],
   ): Promise<ChunkSearchResult[]> => {
     const vec = `[${queryEmbedding.join(",")}]`; // same text format as inserts
 
@@ -133,9 +136,10 @@ export const chunkRepo = {
               1 - (c.embedding <=> ?::vector) AS similarity
        FROM document_chunks c
        JOIN documents d ON d.id = c.document_id
+       WHERE c.document_id = ANY(?::uuid[])
        ORDER BY c.embedding <=> ?::vector
        LIMIT ?`,
-      [vec, vec, limit],
+      [vec, documentIds, vec, limit],
     );
 
     return rows

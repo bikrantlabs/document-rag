@@ -86,7 +86,7 @@ export async function sendMessageService(data: {
     role: "user",
   });
 
-  const context = await getContextService(message);
+  const context = await getContextService(message, []);
   const hasContext = context.length > 0;
   const streamMessage = new StreamMessageUseCase(getLLMProvider());
 

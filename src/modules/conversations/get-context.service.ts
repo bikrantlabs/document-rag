@@ -11,15 +11,18 @@ import { full } from "@huggingface/transformers";
 const contextLogger = createLogger("context");
 export async function getContextService(
   message: string,
+  documentIds: string[],
 ): Promise<RetrievedContext[]> {
+  if (documentIds.length === 0) return [];
+
   const question = `Instruct: Given a question, retrieve relevant passages from documents that answer the question. Query: ${message}`;
 
   const questionEmbedding =
     await getEmbeddingProvider().generateEmbedding(question);
 
   const [vectorResult, fullTextResult] = await Promise.all([
-    chunkRepo.vectorSearch(questionEmbedding, TOP_N),
-    chunkRepo.fullTextSearch(message, TOP_N),
+    chunkRepo.vectorSearch(questionEmbedding, TOP_N, documentIds),
+    chunkRepo.fullTextSearch(message, TOP_N, documentIds),
   ]);
 
   const candidates = reciprocalRankFusion([vectorResult, fullTextResult], {
