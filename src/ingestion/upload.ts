@@ -8,8 +8,10 @@ import { DOCUMENT_PATH } from "../config/paths";
 export async function uploadDocument(
   sourcePath: string,
   hash: string,
+  displayName?: string,
 ): Promise<Document> {
-  const extension = extname(sourcePath).toLowerCase();
+  const originalName = basename(displayName ?? sourcePath);
+  const extension = extname(originalName).toLowerCase();
 
   const documentType = getSupportedDocumentTypeFromExtension(extension);
 
@@ -28,7 +30,6 @@ export async function uploadDocument(
   await mkdir(DOCUMENT_PATH, { recursive: true });
 
   // Unique prefix so two uploads with the same file name don't overwrite each other.
-  const originalName = basename(sourcePath);
   const documentName = `${crypto.randomUUID()}-${originalName}`;
   const destinationPath = join(DOCUMENT_PATH, documentName);
 

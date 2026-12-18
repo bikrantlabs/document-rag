@@ -14,8 +14,13 @@ config({
 
 await connectDB();
 
+const projectId = process.argv[2];
+if (!projectId) {
+  throw new Error("Usage: bun index.ts <projectId>");
+}
+
 // Upload documents, chunk it, and save in db
-uploadAllDocuments();
+await uploadAllDocuments(projectId);
 
 const query = "What is Software Configuration Management? Why do we need Configuration Management? Explain different tasks in SCM Process.";
 

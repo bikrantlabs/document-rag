@@ -4,7 +4,7 @@ import { uploadService } from "../upload.service";
 
 const DOCUMENTS_DIR = path.resolve(process.cwd(), "documents");
 
-export async function uploadAllDocuments() {
+export async function uploadAllDocuments(projectId: string) {
   const files = await fs.readdir(DOCUMENTS_DIR, {
     withFileTypes: true,
   });
@@ -16,6 +16,6 @@ export async function uploadAllDocuments() {
   for (const document of documents) {
     const filePath = path.join(DOCUMENTS_DIR, document.name);
 
-    await uploadService.upload(filePath);
+    await uploadService.upload({ sourcePath: filePath, projectId });
   }
 }
