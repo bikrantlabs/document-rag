@@ -5,7 +5,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { RotateCwIcon } from "lucide-react";
 import PromptBar from "./prompt-bar";
@@ -24,6 +24,7 @@ import {
 
 export function NewConversation() {
   const navigate = useNavigate();
+  const { projectId } = useParams<{ projectId?: string }>();
   const queryClient = useQueryClient();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [suggestedPrompt, setSuggestedPrompt] = useState("");
@@ -41,6 +42,7 @@ export function NewConversation() {
 
   const { message, answer, sources, error, isStreaming, send } =
     useSendMessage({
+      projectId: projectId ?? null,
       onComplete,
     });
 

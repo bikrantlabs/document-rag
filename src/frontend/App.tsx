@@ -7,6 +7,7 @@ import {
 import { ChatSidebar } from "./components/chat-sidebar";
 import { ChatPage } from "./pages/chat";
 import { NewChatPage } from "./pages/new-chat";
+import { ProjectPage } from "./pages/project";
 
 // Must live inside <BrowserRouter> to call useNavigate().
 function AppLayout() {
@@ -20,6 +21,8 @@ function AppLayout() {
           <Route path="/users" element={<Users />} />
           <Route path="/c/new" element={<NewChatPage />} />
           <Route path="/c/:conversationId" element={<ChatPage />} />
+          <Route path="/projects/:projectId" element={<ProjectPage />} />
+          <Route path="/projects/:projectId/new" element={<NewChatPage />} />
           <Route path="*" element={<p className="p-4">Page not found</p>} />
         </Routes>
       </SidebarInset>

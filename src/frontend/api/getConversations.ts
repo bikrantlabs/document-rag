@@ -1,15 +1,22 @@
 import type { Conversation } from "@/src/modules/conversations/types";
 import type { PaginatedOptions, PaginatedResult } from "@/src/shared/types";
 
+export type GetConversationsOptions = PaginatedOptions & {
+  projectId?: string | null;
+};
+
 export async function getConversations(
-  pagination: PaginatedOptions = {},
+  options: GetConversationsOptions = {},
 ): Promise<PaginatedResult<Conversation>> {
   const params = new URLSearchParams();
-  if (pagination.limit !== undefined) {
-    params.set("limit", String(pagination.limit));
+  if (options.limit !== undefined) {
+    params.set("limit", String(options.limit));
   }
-  if (pagination.offset !== undefined) {
-    params.set("offset", String(pagination.offset));
+  if (options.offset !== undefined) {
+    params.set("offset", String(options.offset));
+  }
+  if (options.projectId) {
+    params.set("projectId", options.projectId);
   }
   const query = params.toString();
 
