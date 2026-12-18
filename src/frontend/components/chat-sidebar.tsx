@@ -13,7 +13,10 @@ import {
   XIcon,
 } from "lucide-react";
 import { SidebarTrigger } from "@/frontend/components/ui/sidebar";
-import { useConversations } from "@/frontend/hooks/use-conversations";
+import {
+  useConversations,
+  useDeleteConversation,
+} from "@/frontend/hooks/use-conversations";
 import {
   useCreateProject,
   useDeleteProject,
@@ -66,6 +69,7 @@ export function ChatSidebar({
   const createProject = useCreateProject();
   const updateProject = useUpdateProject();
   const deleteProject = useDeleteProject();
+  const deleteConversation = useDeleteConversation();
 
   const [isCreatingProject, setIsCreatingProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
@@ -74,6 +78,9 @@ export function ChatSidebar({
   const [projectActionError, setProjectActionError] = useState<string | null>(
     null,
   );
+  const [conversationActionError, setConversationActionError] = useState<
+    string | null
+  >(null);
 
   const activeId =
     activeConversationId ?? location.pathname.match(/^\/c\/([^/]+)/)?.[1];
@@ -125,6 +132,30 @@ export function ChatSidebar({
     } catch (error) {
       setProjectActionError(
         error instanceof Error ? error.message : "Failed to rename project",
+      );
+    }
+  };
+
+  const handleDeleteConversation = async (conversation: Conversation) => {
+    const title = conversation.title ?? "New chat";
+    if (
+      !window.confirm(
+        `Delete conversation "${title}"? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+    setConversationActionError(null);
+    try {
+      await deleteConversation.mutateAsync(conversation.id);
+      if (activeId === conversation.id) {
+        navigate("/");
+      }
+    } catch (error) {
+      setConversationActionError(
+        error instanceof Error
+          ? error.message
+          : "Failed to delete conversation",
       );
     }
   };
@@ -440,6 +471,14 @@ export function ChatSidebar({
                 </SidebarMenuItem>
               )}
 
+              {conversationActionError && (
+                <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">
+                  <p className="px-3 py-1 text-[11.5px] leading-4 text-[var(--red)]">
+                    {conversationActionError}
+                  </p>
+                </SidebarMenuItem>
+              )}
+
               {data?.items.map((conversation, index) => {
                 const title = conversation.title ?? "New chat";
                 return (
@@ -452,15 +491,39 @@ export function ChatSidebar({
                       } as CSSProperties
                     }
                   >
-                    <SidebarMenuButton
-                      render={<Link to={`/c/${conversation.id}`} />}
-                      isActive={conversation.id === activeId}
-                      tooltip={title}
-                      onClick={() => onSelectConversation?.(conversation)}
-                      className="group/chat relative h-9 gap-2.5 rounded-[8px] px-3 text-[13px] text-[var(--ink-2)] transition-[background-color,color] duration-150 before:absolute before:top-1/2 before:left-0 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-full before:bg-[var(--accent)] before:opacity-0 hover:bg-[var(--hover)] hover:text-[var(--ink)] data-active:bg-[var(--surface)] data-active:text-[var(--ink)] data-active:shadow-[0_0_0_1px_var(--line)] data-active:before:opacity-100"
-                    >
-                      <span className="min-w-0 flex-1 truncate">{title}</span>
-                    </SidebarMenuButton>
+                    <div className="group/conversation relative flex items-center">
+                      <SidebarMenuButton
+                        render={<Link to={`/c/${conversation.id}`} />}
+                        isActive={conversation.id === activeId}
+                        tooltip={title}
+                        onClick={() => onSelectConversation?.(conversation)}
+                        className="group/chat relative h-9 gap-2.5 rounded-[8px] px-3 pr-8 text-[13px] text-[var(--ink-2)] transition-[background-color,color] duration-150 before:absolute before:top-1/2 before:left-0 before:h-4 before:w-[2px] before:-translate-y-1/2 before:rounded-full before:bg-[var(--accent)] before:opacity-0 hover:bg-[var(--hover)] hover:text-[var(--ink)] data-active:bg-[var(--surface)] data-active:text-[var(--ink)] data-active:shadow-[0_0_0_1px_var(--line)] data-active:before:opacity-100"
+                      >
+                        <span className="min-w-0 flex-1 truncate">{title}</span>
+                      </SidebarMenuButton>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          aria-label={`Conversation actions for ${title}`}
+                          className="absolute right-1.5 flex size-6 items-center justify-center rounded-[6px] text-[var(--ink-3)] opacity-0 transition-[background-color,color,opacity] hover:bg-[var(--hover-2)] hover:text-[var(--ink)] focus-visible:opacity-100 group-hover/conversation:opacity-100 data-popup-open:opacity-100 group-data-[collapsible=icon]:hidden"
+                        >
+                          <MoreHorizontalIcon
+                            className="size-3.5"
+                            strokeWidth={1.75}
+                          />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-36">
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onClick={() =>
+                              void handleDeleteConversation(conversation)
+                            }
+                          >
+                            <Trash2Icon className="size-3.5" strokeWidth={1.5} />
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   </SidebarMenuItem>
                 );
               })}

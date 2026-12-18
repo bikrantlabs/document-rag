@@ -7,9 +7,11 @@ import {
 } from "react";
 import { useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { RotateCwIcon } from "lucide-react";
+import { FileTextIcon, RotateCwIcon } from "lucide-react";
+import { useConversationDocuments } from "@/frontend/hooks/use-documents";
 import { useMessages } from "@/frontend/hooks/use-messages";
 import { useSendMessage } from "@/frontend/hooks/use-send-message";
+import { DocumentSection } from "@/frontend/components/documents/document-section";
 import { DEFAULT_PAGE_SIZE } from "@/src/shared/types";
 import { Message, MessageContent } from "@/frontend/components/ui/message";
 import { Markdown } from "@/frontend/components/ui/markdown";
@@ -36,6 +38,8 @@ export function ChatPage() {
   const { conversationId = "" } = useParams<{ conversationId: string }>();
   const queryClient = useQueryClient();
   const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
+  const [showDocuments, setShowDocuments] = useState(false);
+  const documentsQuery = useConversationDocuments(conversationId);
   const onComplete = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: ["conversations"] });
   }, [queryClient]);
@@ -59,6 +63,43 @@ export function ChatPage() {
   return (
     <div className="relative flex min-h-0 w-full max-w-full flex-1 flex-col overflow-x-hidden bg-[var(--page)]">
       <div className="relative z-0 flex min-h-0 flex-1 flex-col">
+        <div className="flex items-center justify-end border-b border-[var(--line)] bg-[var(--surface)] px-5 py-2">
+          <div className="mx-auto flex w-full max-w-3xl justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={showDocuments}
+              onClick={() => setShowDocuments((current) => !current)}
+              className="h-7 gap-1.5 px-2.5 text-[12px] text-[var(--ink-2)]"
+            >
+              <FileTextIcon className="size-3.5" strokeWidth={1.5} />
+              Documents
+              {documentsQuery.data && (
+                <span className="text-[var(--ink-3)]">
+                  ({documentsQuery.data.items.length})
+                </span>
+              )}
+            </Button>
+          </div>
+        </div>
+
+        {showDocuments && (
+          <div className="max-h-[40vh] overflow-y-auto border-b border-[var(--line)] bg-[var(--page)] px-5 py-4">
+            <div className="mx-auto w-full max-w-3xl">
+              <DocumentSection
+                scope={{ conversationId }}
+                documents={documentsQuery.data?.items ?? []}
+                isLoading={documentsQuery.isPending}
+                isError={documentsQuery.isError}
+                onRetry={() => documentsQuery.refetch()}
+                description="PDF and TXT files attached only to this conversation."
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="min-h-0 flex-1">
         <MessageScrollerProvider
           key={conversationId}
           autoScroll
@@ -229,6 +270,7 @@ export function ChatPage() {
             <MessageScrollerButton className="data-[direction=end]:bottom-36" />
           </MessageScroller>
         </MessageScrollerProvider>
+        </div>
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[var(--page)] via-[var(--page)] to-transparent px-4 pt-12 pb-4">

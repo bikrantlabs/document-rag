@@ -3,20 +3,35 @@ import { Link, useParams } from "react-router";
 import {
   FolderIcon,
   MessageSquareIcon,
+  MoreHorizontalIcon,
   PlusIcon,
   RotateCwIcon,
+  Trash2Icon,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/frontend/components/ui/button";
 import { useProject } from "@/frontend/hooks/use-projects";
 import { useProjectDocuments } from "@/frontend/hooks/use-documents";
 import { DocumentSection } from "@/frontend/components/documents/document-section";
-import { useConversations } from "@/frontend/hooks/use-conversations";
+import {
+  useConversations,
+  useDeleteConversation,
+} from "@/frontend/hooks/use-conversations";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/frontend/components/ui/dropdown-menu";
 import { DEFAULT_PAGE_SIZE } from "@/src/shared/types";
 import { cn } from "cn";
 
 export function ProjectPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
+  const [conversationActionError, setConversationActionError] = useState<
+    string | null
+  >(null);
+  const deleteConversation = useDeleteConversation();
   const projectQuery = useProject(projectId);
   const documentsQuery = useProjectDocuments(projectId);
   const conversationsQuery = useConversations({
@@ -56,6 +71,26 @@ export function ProjectPage() {
   }
 
   const project = projectQuery.data;
+
+  const handleDeleteConversation = async (conversationId: string, title: string) => {
+    if (
+      !window.confirm(
+        `Delete conversation "${title}"? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+    setConversationActionError(null);
+    try {
+      await deleteConversation.mutateAsync(conversationId);
+    } catch (error) {
+      setConversationActionError(
+        error instanceof Error
+          ? error.message
+          : "Failed to delete conversation",
+      );
+    }
+  };
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--page)]">
@@ -146,21 +181,57 @@ export function ProjectPage() {
                 </div>
               )}
 
-            {conversationsQuery.data?.items.map((conversation) => (
-              <Link
-                key={conversation.id}
-                to={`/c/${conversation.id}`}
-                className="flex items-center gap-3 border-b border-[var(--line-soft)] px-4 py-3 text-[13.5px] text-[var(--ink-2)] transition-colors last:border-b-0 hover:bg-[var(--hover)] hover:text-[var(--ink)]"
+            {conversationActionError && (
+              <p
+                role="alert"
+                className="border-b border-[var(--line-soft)] px-4 py-2 text-[12.5px] text-[var(--red)]"
               >
-                <MessageSquareIcon
-                  className="size-4 shrink-0 text-[var(--ink-3)]"
-                  strokeWidth={1.5}
-                />
-                <span className="min-w-0 flex-1 truncate">
-                  {conversation.title ?? "New chat"}
-                </span>
-              </Link>
-            ))}
+                {conversationActionError}
+              </p>
+            )}
+
+            {conversationsQuery.data?.items.map((conversation) => {
+              const title = conversation.title ?? "New chat";
+              return (
+                <div
+                  key={conversation.id}
+                  className="group/conversation relative flex items-center border-b border-[var(--line-soft)] last:border-b-0"
+                >
+                  <Link
+                    to={`/c/${conversation.id}`}
+                    className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 pr-11 text-[13.5px] text-[var(--ink-2)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink)]"
+                  >
+                    <MessageSquareIcon
+                      className="size-4 shrink-0 text-[var(--ink-3)]"
+                      strokeWidth={1.5}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{title}</span>
+                  </Link>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      aria-label={`Conversation actions for ${title}`}
+                      className="absolute right-2 flex size-7 items-center justify-center rounded-[6px] text-[var(--ink-3)] opacity-0 transition-[background-color,color,opacity] hover:bg-[var(--hover-2)] hover:text-[var(--ink)] focus-visible:opacity-100 group-hover/conversation:opacity-100 data-popup-open:opacity-100"
+                    >
+                      <MoreHorizontalIcon
+                        className="size-3.5"
+                        strokeWidth={1.75}
+                      />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-36">
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() =>
+                          void handleDeleteConversation(conversation.id, title)
+                        }
+                      >
+                        <Trash2Icon className="size-3.5" strokeWidth={1.5} />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              );
+            })}
           </div>
 
           {conversationsQuery.data?.hasMore && (
