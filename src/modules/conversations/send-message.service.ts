@@ -9,6 +9,7 @@
 import type { Source } from "@/src/shared/types";
 import type { ChatMessage } from "../../ai/llm-provider.interface";
 import { getLLMProvider } from "../../ai/providers";
+import { documentRepo } from "@/src/repository/document.repo";
 import { messageRepo } from "../messages/message.repo";
 import { conversationRepo } from "./conversation.repo";
 import type { Conversation } from "./types";
@@ -36,6 +37,22 @@ export async function ensureConversationTitle(
   const title = await generateTitle(message);
   const updated = await updateTitle(conversation.id, title);
   return updated ?? { ...conversation, title };
+}
+
+export async function resolveConversationDocumentIds(
+  conversation: Conversation,
+  findProjectAndConversationDocuments: (
+    projectId: string,
+    conversationId: string,
+  ) => Promise<string[]>,
+  findConversationDocuments: (conversationId: string) => Promise<string[]>,
+): Promise<string[]> {
+  return conversation.projectId
+    ? findProjectAndConversationDocuments(
+        conversation.projectId,
+        conversation.id,
+      )
+    : findConversationDocuments(conversation.id);
 }
 
 export async function sendMessageService(data: {
@@ -86,7 +103,14 @@ export async function sendMessageService(data: {
     role: "user",
   });
 
-  const context = await getContextService(message, []);
+  const documentIds = await resolveConversationDocumentIds(
+    conversation,
+    (projectId, conversationId) =>
+      documentRepo.findIdsByProjectAndConversation(projectId, conversationId),
+    (conversationId) => documentRepo.findIdsByConversation(conversationId),
+  );
+
+  const context = await getContextService(message, documentIds);
   const hasContext = context.length > 0;
   const streamMessage = new StreamMessageUseCase(getLLMProvider());
 
