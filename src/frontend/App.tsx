@@ -1,4 +1,11 @@
-import { BrowserRouter, Routes, Route, useNavigate } from "react-router";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useNavigate,
+  useParams,
+} from "react-router";
 import { Users } from "./pages/users";
 import {
   SidebarInset,
@@ -8,6 +15,11 @@ import { ChatSidebar } from "./components/chat-sidebar";
 import { ChatPage } from "./pages/chat";
 import { NewChatPage } from "./pages/new-chat";
 import { ProjectPage } from "./pages/project";
+
+function LegacyProjectNewRoute() {
+  const { projectId } = useParams<{ projectId: string }>();
+  return <Navigate to={`/projects/${projectId}`} replace />;
+}
 
 // Must live inside <BrowserRouter> to call useNavigate().
 function AppLayout() {
@@ -22,7 +34,7 @@ function AppLayout() {
           <Route path="/c/new" element={<NewChatPage />} />
           <Route path="/c/:conversationId" element={<ChatPage />} />
           <Route path="/projects/:projectId" element={<ProjectPage />} />
-          <Route path="/projects/:projectId/new" element={<ProjectPage />} />
+          <Route path="/projects/:projectId/new" element={<LegacyProjectNewRoute />} />
           <Route path="*" element={<p className="p-4">Page not found</p>} />
         </Routes>
       </SidebarInset>

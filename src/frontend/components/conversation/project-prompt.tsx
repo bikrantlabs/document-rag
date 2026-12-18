@@ -43,12 +43,14 @@ export function ProjectPrompt({ projectId, projectName }: ProjectPromptProps) {
 
   return (
     <section aria-label="Start a conversation in this project">
-      <PromptBar
-        demo={false}
-        placeholder={`Ask ${projectName} a question…`}
-        onSend={(text) => void send(text)}
-        disabled={isStreaming}
-      />
+      {(message === null || error !== null) && (
+        <PromptBar
+          demo={false}
+          placeholder={`Ask ${projectName} a question…`}
+          onSend={(text) => void send(text)}
+          disabled={isStreaming}
+        />
+      )}
 
       {message !== null && (
         <div className="mt-6 flex flex-col gap-6 rounded-[14px] border border-[var(--line)] bg-[var(--surface)] px-5 py-5">

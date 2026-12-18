@@ -93,8 +93,9 @@ export function ProjectPage() {
   };
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--page)]">
-      <div className="mx-auto w-full max-w-3xl px-5 pt-10 pb-20 sm:px-8">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--page)]">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto w-full max-w-3xl px-5 pt-10 pb-44 sm:px-8">
         <div className="min-w-0">
           <div className="mb-3 flex items-center gap-2 text-[12px] font-medium text-[var(--ink-3)]">
             <FolderIcon className="size-3.5" strokeWidth={1.75} />
@@ -119,11 +120,7 @@ export function ProjectPage() {
           />
         </div>
 
-        <div className="mt-10">
-          <ProjectPrompt projectId={project.id} projectName={project.name} />
-        </div>
-
-        <section className="mt-10">
+        {(conversationsQuery.isError || (conversationsQuery.data?.items.length ?? 0) > 0) && <section className="mt-10">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-[13px] font-medium text-[var(--ink-2)]">
               Conversations
@@ -162,19 +159,6 @@ export function ProjectPage() {
                 </Button>
               </div>
             )}
-
-            {!conversationsQuery.isPending &&
-              !conversationsQuery.isError &&
-              conversationsQuery.data?.items.length === 0 && (
-                <div className="px-5 py-8 text-center">
-                  <p className="text-[13.5px] text-[var(--ink-2)]">
-                    No conversations in this project yet.
-                  </p>
-                  <p className="mt-1 text-[12.5px] text-[var(--ink-3)]">
-                    Ask a question above to start a conversation.
-                  </p>
-                </div>
-              )}
 
             {conversationActionError && (
               <p
@@ -247,7 +231,14 @@ export function ProjectPage() {
               </Button>
             </div>
           )}
-        </section>
+        </section>}
+      </div>
+      </div>
+
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[var(--page)] via-[var(--page)] to-transparent px-4 pt-12 pb-4">
+        <div className="pointer-events-auto mx-auto w-full max-w-3xl">
+          <ProjectPrompt projectId={project.id} projectName={project.name} />
+        </div>
       </div>
 
       <ConfirmDialog

@@ -294,6 +294,14 @@ export default function PromptBar({
     }
   }, [suggestedPrompt]);
 
+  const wasDisabled = useRef(disabled);
+  useEffect(() => {
+    if (wasDisabled.current && !disabled) {
+      inputRef.current?.focus();
+    }
+    wasDisabled.current = disabled;
+  }, [disabled]);
+
   /* hand control to the user: stop the demo loop, and when they aim at
    * the input itself, clear the demo's leftover draft for a clean start */
   const takeOver = (event: { target: EventTarget | null }) => {
@@ -445,6 +453,7 @@ export default function PromptBar({
     setDraft("");
     setAttachments([]);
     closeMenus();
+    requestAnimationFrame(() => inputRef.current?.focus());
   };
 
   return (
