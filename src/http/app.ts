@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { conversationRoute } from "./routes/conversation.route";
+import { projectRoute } from "./routes/project.route";
 export const api = new Hono().basePath("/api");
 api.route("/", conversationRoute); // /api/conversations/*
+api.route("/", projectRoute); // /api/projects/*
 
 api.get("/users", (c) => {
   const users = [{ id: 1, name: "Test user" }];
